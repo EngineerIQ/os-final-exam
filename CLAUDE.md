@@ -31,7 +31,7 @@ Restart `server.py` after `data.js` changes, because it reads the questions once
 
 **Script order matters:** `data.js` (`window.EXAM`), then `ar.js` (`window.AR`), then `app.js`.
 
-**State.** One global `exam` object, saved to localStorage as `os-exam` on every change. It holds the question order, the end time and the answers by question id. `answer.by` says where a score came from: `claude`, `ideas`, `me` (chosen by the student), `none` (no answer) or `self` (waiting for the student to choose). A score with `by: "me"` must never be overwritten by automatic scoring. Pictures are in IndexedDB `os-exam-media`, keyed by exam id and question id.
+**State.** One global `exam` object, saved to localStorage as `os-exam` on every change. It holds the question order, the end time and the answers by question id. `answer.by` says where a score came from: `claude`, `ideas`, `me` (chosen by the student), `none` (no answer) or `self` (waiting for the student to choose). A score with `by: "me"` must never be overwritten by automatic scoring.
 
 **Pages.** `start()`, `resume()` and `results()` draw home, exam and score into `#app`. Each sets its own hash (`#/home`, `#/exam`, `#/score`) through `at()`, and `route()` picks the page after a reload or the Back button. Anything that leaves a question must `await stopVoice()` first, so the last spoken words are saved.
 

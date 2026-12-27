@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Practice exam for Operating Systems, chapters 1 to 4: 52 theory questions in random order, with a deadline, voice and picture answers, and a score out of 10.">
+<meta name="description" content="Practice exam for Operating Systems, chapters 1 to 4: 52 theory questions in random order, with a deadline, voice answers, and a score out of 10.">
 <title>OS Final: test yourself</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233a35e0'/><path d='M6 12h8v8H6z' fill='%2300c48c'/><path d='M14 12h6v8h-6z' fill='%23ffb020'/><path d='M20 12h6v8h-6z' fill='%23ff3d5a'/></svg>">
 <script>document.documentElement.dataset.theme = localStorage.getItem("os-theme") || "light"; if (localStorage.getItem("os-lang") === "ar") Object.assign(document.documentElement, { lang: "ar", dir: "rtl" });</script>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -21,19 +21,18 @@
     <section><h2 data-text="About"></h2>
       <p data-text="A free practice exam for Operating Systems, chapters 1 to 4 (up to 4.8 Paging), made by a student for students."></p></section>
     <section><h2 data-text="Privacy"></h2>
-      <p data-text="Your answers and photos are saved only in your browser. There is no account, and starting a new exam deletes the old answers."></p>
+      <p data-text="Your answers are saved only in your browser. There is no account, and starting a new exam deletes the old answers."></p>
       <p data-text="If you use the voice buttons, your browser sends the sound to its speech service to turn it into text. This website does not keep the sound. Check with AI only copies text, and you choose where to paste it."></p>
-      <p id="local-note" data-text="On this PC, your answers and photos are also sent to Claude for scoring if you are signed in."></p></section>
+      <p id="local-note" data-text="On this PC, your answers are also sent to Claude for scoring if you are signed in."></p></section>
   </div>
   <div class="source"><span data-text="This project is open source"></span>
     <a href="https://github.com/EngineerIQ/os-final-exam" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span dir="ltr">EngineerIQ/os-final-exam</span></a></div>
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="ask"><p></p><div class="row"><button class="btn" value="no" type="button" data-text="Go back"></button><button class="btn primary" value="yes" type="button"></button></div></dialog>
-<dialog id="zoom" aria-label="Your picture"><img alt="Your picture, full size"><button class="btn" type="button" data-text="Close"></button></dialog>
 <dialog id="copy" aria-label="Text for the AI chat"><p data-text="Your browser blocked copying. Select all of this text and copy it."></p><textarea readonly dir="auto"></textarea><button class="btn" type="button" data-text="Close"></button></dialog>
-<script src="data.js?v=3"></script>
-<script src="ar.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="data.js?v=4"></script>
+<script src="ar.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

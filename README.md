@@ -39,7 +39,6 @@ A free website for students: get random questions, answer in your own words, and
 | **Random exam** | A new order every time, with no question numbers, so you can't remember an answer by its place |
 | **Deadline line** | Shows the time left, the exact end time and the questions left. It goes from green to orange to red |
 | **Voice** | Say the answer in English or Arabic, and your words are written in the answer box |
-| **Picture** | Add a photo of your drawing and compare it with the correct one |
 | **Score** | Out of 10 for each answer, and a percentage for each chapter |
 | **Mark as correct** | Gives full marks when your answer was right in your own words |
 | **Check with AI** | Copies the question and both answers, ready to paste into any AI chat |
@@ -65,7 +64,7 @@ A mixed question appears when all of its chapters are chosen. To practice the sc
 ## How to Use It
 
 1. Choose the chapters, the number of questions and the time, then press **Start exam**.
-2. Answer in your own words. Type, speak, or add a photo of your drawing.
+2. Answer in your own words. Type, or press a microphone button and speak. For a drawing question, draw on paper and compare.
 3. Press **Show answer** to see the correct answer and your score. If yours was right, press **Mark as correct**. If you only thought about the answer, press **Mark as answered**.
 4. Press **Finish exam** to see your result for each chapter and review every answer.
 
@@ -91,7 +90,7 @@ If your lecturer says something different, follow your lecturer.
 .
 ├── index.html          # page, footer and windows
 ├── style.css           # themes, phone layout, right-to-left
-├── app.js              # exam, timer, voice, pictures and scores
+├── app.js              # exam, timer, voice and scores
 ├── ar.js               # Arabic text of the buttons and messages
 ├── data.js             # questions and answers in both languages
 ├── figures/            # course drawings
@@ -114,14 +113,14 @@ python server.py
 
 On Windows you can also double-click `Start Exam.bat`.
 
-**Optional AI scoring:** on your own computer, [Claude Code](https://code.claude.com/docs) can score the meaning of your answers with your own account. Sign in once with `claude auth login`. Your answers and photos are then sent to Claude.
+**Optional AI scoring:** on your own computer, [Claude Code](https://code.claude.com/docs) can score the meaning of your answers with your own account. Sign in once with `claude auth login`. Your answers are then sent to Claude.
 
 ---
 
 ## Privacy and Security
 
 - No accounts, no ads and no visitor tracking.
-- Answers and photos are saved only in the visitor's own browser. Starting a new exam deletes the old ones.
+- Answers are saved only in the visitor's own browser. Starting a new exam deletes the old ones.
 - The voice buttons send the sound to the browser's speech service, to turn it into text. The website does not keep the sound.
 - **Check with AI** only copies text. The visitor chooses where to paste it.
 - The site is hosted on GitHub Pages, so GitHub may record technical data such as IP addresses.
