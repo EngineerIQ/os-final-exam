@@ -80,7 +80,7 @@ window.AR = {
   "Practice the {n} below 7": "تدرّب على ما درجته أقل من 7 ({n})", "New exam": "امتحان جديد", "Not scored yet": "لم تُقيَّم بعد",
 
   "About": "عن الموقع",
-  "A free practice exam for Operating Systems, chapters 1 to 4 (up to 4.8 Paging), made by a student for students.": "امتحان تدريبي مجاني لمادة أنظمة التشغيل، الفصول 1 إلى 4 (حتى 4.8 Paging)، صنعه طالب للطلاب.",
+  "A free practice exam for Operating Systems, chapters 1 to 4 (up to 4.8 Paging).": "امتحان تدريبي مجاني لمادة أنظمة التشغيل، الفصول 1 إلى 4 (حتى 4.8 Paging).",
   "Privacy": "الخصوصية",
   "Your answers are saved only in your browser. There is no account, and starting a new exam deletes the old answers.": "تُحفظ إجاباتك في متصفحك فقط. لا يوجد حساب، وبدء امتحان جديد يحذف الإجابات القديمة.",
   "If you use the voice buttons, your browser sends the sound to its speech service to turn it into text. This website does not keep the sound. Check with AI only copies text, and you choose where to paste it.": "إذا استخدمت أزرار الصوت، يرسل متصفحك الصوت إلى خدمة الكلام الخاصة به لتحويله إلى نص. لا يحتفظ هذا الموقع بالصوت. زر التحقق بالذكاء الاصطناعي ينسخ نصاً فقط، وأنت تختار أين تلصقه.",
