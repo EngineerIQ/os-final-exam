@@ -298,6 +298,12 @@ async function addImages(id, files) {
 function refresh() { countLeft(); showTotal(); }
 async function go(i) { await stopVoice(); if (exam.finished) return; exam.pos = i; save(); question(); }
 
+/** Clear only this question, so the student can answer it again. The rest of the exam stays as it is. */
+async function repeatQuestion(id) {
+  try { const old = await mediaOf(id); await store("readwrite", (s) => { old.forEach((m) => s.delete(m.key)); return {}; }); } catch { toast(T("Saved pictures could not be opened.")); }
+  running.delete(id); delete exam.answers[id]; save(); question();
+}
+
 function question() {
   const id = exam.order[exam.pos], x = BY_ID[id], a = answerOf(id), edit = !a.shown;
   const picture = x.draw ? T("This question asks for a drawing. Draw it on paper and add a photo.") : T("Add a photo of your paper if you wrote or drew the answer.");
@@ -313,7 +319,7 @@ function question() {
       </div>
     </div>
     <div id="result"></div>
-    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>${T("Previous")}</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">${T("Next")}</button><button class="btn" id="finish" type="button">${T("Finish exam")}</button><button class="btn" id="repeat" type="button">${T("Repeat exam")}</button>${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? T("Marked as answered") : T("Mark as answered")}</button><button class="btn primary" id="show" type="button">${T("Show answer")}</button>` : `<button class="btn push" id="correct" type="button"></button>`}</div>
+    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>${T("Previous")}</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">${T("Next")}</button><button class="btn" id="finish" type="button">${T("Finish exam")}</button>${edit ? "" : `<button class="btn" id="redo" type="button">${T("Repeat question")}</button>`}${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? T("Marked as answered") : T("Mark as answered")}</button><button class="btn primary" id="show" type="button">${T("Show answer")}</button>` : `<button class="btn push" id="correct" type="button"></button>`}</div>
   </section>`);
   const text = $("#text"); text.value = a.text;
   text.oninput = () => { a.text = text.value; save(); refresh(); };
@@ -329,11 +335,10 @@ function question() {
     voiceUi();
     $("#done").onclick = () => { a.done = !a.done; save(); if (a.done) return next(); question(); };
     $("#show").onclick = async () => { $("#show").disabled = true; await stopVoice(); if (exam.finished) return; a.shown = true; save(); question(); $(".result").scrollIntoView({ block: "start" }); };
-  } else { drawResult($("#result"), id); markInputs($("#work"), x, a); if (a.score === null) score(id); $("#correct").onclick = () => toggleCorrect(id); correctUi(a); }
+  } else { drawResult($("#result"), id); markInputs($("#work"), x, a); if (a.score === null) score(id); $("#correct").onclick = () => toggleCorrect(id); $("#redo").onclick = () => repeatQuestion(id); correctUi(a); }
   $("#prev").onclick = () => go(exam.pos - 1);
   $("#next").onclick = next;
   $("#finish").onclick = askFinish;
-  $("#repeat").onclick = repeat;
   showMedia(id, $("#work"), edit); refresh();
 }
 document.addEventListener("paste", (e) => {
@@ -403,7 +408,7 @@ async function work(id) {
     const d = await r.json();
     got = r.ok ? { score: d.score, by: "claude", good: d.good, missing: d.missing } : { score: estimate(x, a), by: "ideas", why: d.error };
   } catch { got = { score: estimate(x, a), by: "ideas", why: "failed" }; }
-  if (own !== exam || a.by === "me") return;
+  if (own !== exam || exam.answers[id] !== a || a.by === "me") return; // the question may have been repeated meanwhile
   Object.assign(a, got); save(); update(id);
 }
 /** The student says the answer was right: full marks. Pressing again brings the earlier score back. */

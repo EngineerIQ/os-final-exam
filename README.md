@@ -43,7 +43,7 @@ A free website for students: get random questions, answer in your own words, and
 | **Score** | Out of 10 for each answer, and a percentage for each chapter |
 | **Mark as correct** | Gives full marks when your answer was right in your own words |
 | **Check with AI** | Copies the question and both answers, ready to paste into any AI chat |
-| **Repeat** | Do the whole exam again, or only the questions below 7 |
+| **Repeat** | Answer one question again, repeat the whole exam at the end, or practice only the questions below 7 |
 | **Saved progress** | A reload keeps you on the same question, with your answers and the time left. **Home** leaves the exam, and **Continue** returns to it |
 
 ---
