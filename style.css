@@ -108,3 +108,9 @@ body{min-height:100vh;display:flex;flex-direction:column}main{width:100%;flex:1}
 @media (max-width:700px){.top{gap:10px 14px}.top:has(#home:not([hidden])) .tools{flex:1 0 100%}.top:has(#home:not([hidden])) :is(.tools .btn,.switch,.switch button){flex:1 1 auto}
 .deadline{grid-template-columns:1fr auto;gap:8px 12px}.deadline>:nth-child(2){grid-row:2;grid-column:1/-1}.total{display:flex;flex-direction:row-reverse;align-items:baseline;gap:7px}.total b{font-size:1.5rem}.track{height:12px}.track .now,.track .end{top:-4px;bottom:-4px}.ends{margin-top:7px}.ends>*{white-space:nowrap}.result{scroll-margin-top:170px}}
 @media (max-width:700px){.nav .btn{flex:1 1 auto}.nav .push{margin:0}.tools #theme{flex:0 0 44px!important}.list>details>summary{gap:10px;padding:13px 12px}.list .in{padding:0 14px 16px}.list summary .chs{max-width:44px}}
+/* phone: small header buttons that leave the screen while reading */
+@media (max-width:700px){.top{padding-block:7px;gap:7px 12px;transition:top .2s}.top.up:not(:has(:focus-visible)){top:calc(-1 * var(--away))}
+.top .tools{gap:6px;justify-content:space-between}.top:has(#home:not([hidden])) :is(.tools .btn,.switch,.switch button){flex:0 0 auto}
+.tools .btn{min-height:34px;padding:3px 12px;font-size:.82rem;border-radius:8px}.switch{padding:2px;border-radius:8px}.switch button{min-height:28px;padding:0 10px;font-size:.82rem;border-radius:6px}.tools #theme{flex:0 0 36px!important;width:36px}#theme svg{width:18px;height:18px}
+.deadline{gap:5px 12px}.clock{font-size:1.5rem}.total b{font-size:1.3rem}.track{height:10px}.ends{margin-top:5px;font-size:.82rem}.result{scroll-margin-top:136px}.list h2{scroll-margin-top:64px}}
+@media (prefers-reduced-motion:reduce){.top{transition:none}}

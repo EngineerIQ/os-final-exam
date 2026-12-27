@@ -111,6 +111,16 @@ window.onpopstate = async () => { $$("dialog[open]").forEach((d) => d.close()); 
 /** Swap the page content. */
 function page(html) { app.innerHTML = html; scrollTo(0, 0); app.focus({ preventScroll: true }); }
 
+/* On phones the header buttons slide away while scrolling down and return on the way up; the time stays. The style is in style.css. */
+let lastY = 0;
+addEventListener("scroll", () => {
+  const y = Math.max(0, scrollY), top = $(".top");
+  if (y > 10 && Math.abs(y - lastY) < 6) return; // a shaking finger is not a direction
+  top.style.setProperty("--away", `${$("#deadline").hidden ? top.offsetHeight : $(".deadline").offsetTop - 7}px`);
+  top.classList.toggle("up", y > 10 && y > lastY);
+  lastY = y;
+}, { passive: true });
+
 /* ---------- start ---------- */
 $("#home").onclick = async () => { await stopVoice(); start(); };
 function start() {
