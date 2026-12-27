@@ -23,7 +23,7 @@ const answerHtml = (x) => {
   return isAr() && x.aAr ? `<div class="ans-body">${x.aAr}</div><details class="in-en"><summary>${T("The answer in English, as you write it in the exam")}</summary><div class="in">${own}</div></details>` : own;
 };
 
-/* ---------- saved state: text in localStorage, pictures and recordings in IndexedDB ---------- */
+/* ---------- saved state: text in localStorage, pictures in IndexedDB ---------- */
 let exam = null;
 try { exam = JSON.parse(localStorage.getItem("os-exam")); } catch { /* damaged save: start fresh */ }
 if (exam) exam.order = exam.order?.filter((id) => BY_ID[id]);
@@ -106,16 +106,23 @@ function page(html) { urls.forEach(URL.revokeObjectURL); urls = []; app.innerHTM
 const link = (blob) => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
 
 /* ---------- start ---------- */
+/** The start page is reachable from everywhere; a finished exam stays open for review from there. */
+async function home() {
+  await stopVoice();
+  if (exam?.finished) { exam.left = true; save(); }
+  start();
+}
+$("#home").onclick = home;
 function start() {
   const running = exam && !exam.finished;
   const last = JSON.parse(localStorage.getItem("os-last") || "null");
-  $("#deadline").hidden = true;
+  $("#deadline").hidden = $("#home").hidden = true;
   const radios = (name, list, on) => list.map(([v, t]) => `<label class="pick"><input type="radio" name="${name}" value="${v}" ${v === on ? "checked" : ""}><span>${t}</span></label>`).join("");
   page(`<div class="start"><div>
     <h1>${T("Test yourself before the final")}</h1>
     <p class="lead">${T("The theory questions from your PDF, in a new random order each time. Answer in your own words by typing, speaking, or adding a photo of your drawing. Each answer gets a score out of 10.")}</p>
     <div class="gantt" aria-hidden="true">${Object.keys(GROUPS).map((g, i) => `<span class="k${i + 1}" style="flex:${ITEMS.filter((x) => inChapter(x, g)).length}">${T("Ch {n}", { n: g })}</span>`).join("")}</div>
-    <p class="soft small">${last ? T("Last exam: {pct}% on {n} questions.", last) : T("{n} questions in total.", { n: ITEMS.length })}</p>
+    <p class="soft small">${last ? T("Last exam: {pct}% on {n} questions.", last) : T("{n} questions in total.", { n: ITEMS.length })}</p>${exam?.finished ? `<p><button class="btn" id="review" type="button">${T("Review your answers")}</button></p>` : ""}
   </div><div>
     ${running ? `<div class="resume row"><p><b>${T("You have an exam running.")}</b><br>${T("It ends at {time}.", { time: time(exam.end) })}</p><div class="row push"><button class="btn" id="ignore" type="button">${T("Ignore")}</button><button class="btn primary" id="resume" type="button">${T("Continue")}</button></div></div>` : ""}
     <form class="setup" id="setup">
@@ -141,6 +148,7 @@ function start() {
     if (running && !(await ask(T("Start a new exam? The answers in the running exam will be deleted."), T("Start new exam")))) return;
     begin(pick(groups(), val("n")), val("t"));
   };
+  if (exam?.finished) $("#review").onclick = () => { exam.left = false; save(); results(); };
   if (running) {
     $("#resume").onclick = resume;
     $("#ignore").onclick = async () => {
@@ -151,7 +159,7 @@ function start() {
   }
 }
 function begin(order, minutes) {
-  store("readwrite", (s) => s.clear()).catch(() => toast(T("Pictures and recordings can't be saved in this browser.")));
+  store("readwrite", (s) => s.clear()).catch(() => toast(T("Pictures can't be saved in this browser.")));
   const now = Date.now();
   exam = { id: String(now), order, pos: 0, start: now, end: now + minutes * 6e4, warned: 0, answers: {}, finished: false };
   save(); resume();
@@ -166,7 +174,7 @@ function resume() { drawDeadline(); question(); }
 
 /* ---------- deadline line ---------- */
 function drawDeadline() {
-  $("#deadline").hidden = false;
+  $("#deadline").hidden = $("#home").hidden = false;
   $("#deadline").innerHTML = `<div class="clock" role="timer"><span></span><small>${T("left")}</small></div><div><div class="track"><div class="left"></div><div class="now"></div><div class="end"></div></div><div class="ends"><span>${T("Started {time}", { time: time(exam.start) })}</span><b id="left"></b><span>${T("Ends at")} <b>${time(exam.end)}</b></span></div></div><div class="total"><b></b><small>${T("your score")}</small></div>`;
   tick();
 }
@@ -184,58 +192,65 @@ function tick() {
 }
 setInterval(tick, 500);
 
-/* ---------- voice ---------- */
-let voice = null;
-/** The Arabic page lets the student choose; the English page always listens for English. */
-const speaksArabic = () => isAr() && localStorage.getItem("os-voice") === "ar";
+/* ---------- voice: speech becomes text in the answer box ---------- */
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-async function startVoice(id) {
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast(T("This browser can't record sound. Open the site in Chrome."));
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { return toast(e.name === "NotFoundError" ? T("No microphone was found.") : T("The microphone is blocked. Allow it from the icon beside the address, then try again.")); }
-  if (voice || exam.finished || exam.order[exam.pos] !== id || answerOf(id).shown) return stream.getTracks().forEach((t) => t.stop());
-  const v = (voice = { id, words: [], on: true, note: "" }), chunks = [];
-  v.rec = new MediaRecorder(stream);
-  v.rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  v.saved = new Promise((ok) => (v.rec.onstop = async () => {
-    stream.getTracks().forEach((t) => t.stop());
-    try { if (chunks.length) await addMedia(id, "audio", new Blob(chunks, { type: v.rec.mimeType })); } catch { toast(T("The recording could not be saved.")); }
-    ok();
-  }));
-  v.rec.start(1000);
-  v.heard = Promise.resolve();
-  if (Speech) {
-    const r = (v.speech = new Speech());
-    r.lang = speaksArabic() ? "ar-IQ" : "en-US"; r.continuous = true; r.interimResults = true;
-    v.heard = new Promise((ok) => {
-      r.onresult = (e) => { let now = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (e.results[i].isFinal) v.words.push(t); else now += t + " "; } live([...v.words, now].join(" ")); };
-      r.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") { v.dead = true; v.note = T("Your voice is being recorded, but it can't be turned into text right now."); live(v.words.join(" ") || v.note); } };
-      r.onend = () => { if (v.on && !v.dead) { try { r.start(); return; } catch { v.dead = true; } } if (!v.on) ok(); else v.onDead = ok; };
-      try { r.start(); } catch { v.dead = true; ok(); }
-    });
-  } else v.note = T("Your voice is being recorded. This browser can't turn it into text.");
+const SPOKEN = { en: "en-US", ar: "ar-IQ" };
+const VOICE_ERROR = {
+  "not-allowed": "The microphone is blocked. Allow it from the icon beside the address, then try again.",
+  "audio-capture": "No microphone was found.",
+  network: "Turning speech into text needs internet. Check your connection and try again.",
+};
+/** Phones repeat words in one long session, so they listen sentence by sentence. */
+const ONE_SENTENCE = /Android|iPhone|iPad/.test(navigator.userAgent);
+let voice = null;
+function startVoice(id, lang) {
+  if (!Speech) return toast(T("This browser can't turn speech into text. Open the site in Chrome."));
+  const v = (voice = { id, lang, on: true, before: answerOf(id).text.trim(), done: "", now: "", quick: 0, hint: "" }), r = (v.speech = new Speech());
+  r.lang = SPOKEN[lang]; r.continuous = !ONE_SENTENCE; r.interimResults = true;
+  v.ended = new Promise((ok) => {
+    const start = () => { v.began = Date.now(); r.start(); };
+    r.onresult = (e) => { v.now = [...e.results].map((x) => x[0].transcript.trim()).filter(Boolean).join(" "); v.hint = ""; writeSpeech(v); };
+    r.onerror = (e) => {
+      if (e.error === "no-speech") { v.hint = T("No words heard. Speak closer to the microphone."); return voiceUi(); }
+      if (e.error === "aborted") return;
+      v.on = false; toast(T(VOICE_ERROR[e.error] || "Your speech can't be turned into text right now. Try again, or type your answer."));
+    };
+    // Chrome ends a session after a silence, so listening starts again until the student presses stop
+    r.onend = () => {
+      v.done = [v.done, v.now].filter(Boolean).join(" "); v.now = "";
+      v.quick = Date.now() - v.began < 400 ? v.quick + 1 : 0;
+      if (v.on && v.quick < 4) { try { return start(); } catch { /* the microphone is busy: stop below */ } }
+      if (v.on) toast(T("Your speech can't be turned into text right now. Try again, or type your answer."));
+      if (voice === v) voice = null;
+      ok(); voiceUi();
+    };
+    start();
+  });
   voiceUi();
 }
-function live(t) { const el = $(".live"); if (el) el.textContent = t; }
-/** Stop recording and wait until the sound and the last words are saved. */
+/** Show the words in the answer box while the student is speaking. */
+function writeSpeech(v) {
+  const a = answerOf(v.id), said = [v.done, v.now].filter(Boolean).join(" ");
+  a.text = [v.before, said].filter(Boolean).join("\n"); save();
+  const el = $("#text");
+  if (el && exam.order[exam.pos] === v.id) { el.value = a.text; el.scrollTop = el.scrollHeight; refresh(); }
+  voiceUi();
+}
+/** Stop listening and wait a moment for the last words. */
 async function stopVoice() {
   const v = voice; if (!v) return;
-  if (v.stopping) return v.stopping;
-  return (v.stopping = (async () => {
-    v.on = false; v.onDead?.();
-    try { v.speech?.stop(); } catch { /* it had already stopped */ }
-    if (v.rec.state !== "inactive") v.rec.stop();
-    await Promise.all([v.saved, Promise.race([v.heard, new Promise((ok) => setTimeout(ok, 2000))])]);
-    const said = v.words.join(" ").trim();
-    if (said) { const a = answerOf(v.id); a.text = [a.text.trim(), said].filter(Boolean).join("\n"); save(); }
-    voice = null;
-  })());
+  v.on = false; v.speech.stop();
+  await Promise.race([v.ended, new Promise((ok) => setTimeout(ok, 2000))]);
+  if (voice === v) { v.speech.onresult = null; v.speech.abort(); voice = null; }
 }
 function voiceUi() {
-  const b = $("#mic"); if (!b) return;
-  b.textContent = voice ? T("Stop recording") : T("Record my answer"); b.classList.toggle("rec", !!voice);
-  live(voice ? voice.note || T(speaksArabic() ? "Listening. Speak in Arabic." : "Listening. Speak in English.") : "");
+  if (!$("[data-speak]")) return;
+  for (const b of $$("[data-speak]")) {
+    const on = voice?.lang === b.dataset.speak;
+    b.textContent = on ? T("Stop") : T(b.dataset.speak === "ar" ? "Speak in Arabic" : "Speak in English"); b.classList.toggle("rec", on); b.disabled = !!voice && !on;
+  }
+  $("#text").readOnly = !!voice; // typing and listening at the same time would overwrite each other
+  $(".live").textContent = voice ? voice.hint || T("Listening. Your words appear in the answer box.") : "";
 }
 
 /* ---------- question ---------- */
@@ -252,20 +267,16 @@ async function askFinish() {
 }
 async function showMedia(id, el, edit) {
   let list = [];
-  try { list = await mediaOf(id); } catch { toast(T("Saved pictures and recordings could not be opened.")); }
+  try { list = await mediaOf(id); } catch { toast(T("Saved pictures could not be opened.")); }
   if (!el.isConnected) return;
-  for (const kind of ["image", "audio"]) {
-    const spot = $(`[data-media=${kind}]`, el); spot.innerHTML = "";
-    for (const m of list.filter((x) => x.type === kind)) {
-      const d = document.createElement("div"); d.className = "thumb";
-      if (kind === "image") {
-        d.innerHTML = `<button class="view" type="button"><img alt="${T("Your picture")}"></button>`;
-        $("img", d).src = link(m.blob);
-        $(".view", d).onclick = () => { $("#zoom img").src = $("img", d).src; $("#zoom").showModal(); };
-      } else { d.innerHTML = `<audio controls></audio>`; $("audio", d).src = link(m.blob); d.style.width = "100%"; }
-      if (edit) { const x = document.createElement("button"); x.type = "button"; x.className = "rm"; x.textContent = T("Remove"); x.onclick = async () => { await store("readwrite", (s) => s.delete(m.key)); answerOf(id).media--; save(); d.remove(); refresh(); }; d.append(x); }
-      spot.append(d);
-    }
+  const spot = $("[data-media=image]", el); spot.innerHTML = "";
+  for (const m of list.filter((x) => x.type === "image")) {
+    const d = document.createElement("div"); d.className = "thumb";
+    d.innerHTML = `<button class="view" type="button"><img alt="${T("Your picture")}"></button>`;
+    $("img", d).src = link(m.blob);
+    $(".view", d).onclick = () => { $("#zoom img").src = $("img", d).src; $("#zoom").showModal(); };
+    if (edit) { const x = document.createElement("button"); x.type = "button"; x.className = "rm"; x.textContent = T("Remove"); x.onclick = async () => { await store("readwrite", (s) => s.delete(m.key)); answerOf(id).media--; save(); d.remove(); refresh(); }; d.append(x); }
+    spot.append(d);
   }
 }
 async function addImages(id, files) {
@@ -288,10 +299,10 @@ function question() {
     <div id="work">
       ${x.blanks ? `<div class="ans-body" id="blanks" lang="en" dir="ltr">${x.blanks}</div>` : ""}
       <label class="lab-t" for="text">${x.blanks ? T("Notes (optional)") : T("Your answer")}</label>
-      <textarea id="text" dir="auto" ${edit ? "" : "readonly"} placeholder="${edit ? T("Write what you understand, in your own words. You can also record your voice below.") : T("No written answer")}"></textarea>
+      <textarea id="text" dir="auto" ${edit ? "" : "readonly"} placeholder="${edit ? T("Write what you understand, in your own words. You can also say it with the buttons below.") : T("No written answer")}"></textarea>
       <div class="media">
         <div class="box ${x.draw && edit ? "want" : ""}" id="drop"><h3>${T("Picture")}</h3>${edit ? `<p>${picture} ${T("You can also drop it here or paste it.")}</p><input type="file" id="file" accept="image/*" multiple hidden><button class="btn" id="choose" type="button">${T("Add picture")}</button>` : ""}<div class="thumbs" data-media="image"></div></div>
-        <div class="box"><h3>${T("Voice")}</h3>${edit ? `<p>${T("Explain the answer out loud. Your words are added to your answer as text. Chrome uses Google's speech service for this.")}</p>${isAr() ? `<label class="change">${T("I will speak in")} <select id="speak"><option value="en">${T("English")}</option><option value="ar" ${speaksArabic() ? "selected" : ""}>${T("Arabic")}</option></select></label>` : ""}<button class="btn" id="mic" type="button">${T("Record my answer")}</button><p class="live" aria-live="off"></p>` : ""}<div class="thumbs" data-media="audio"></div></div>
+        ${edit ? `<div class="box"><h3>${T("Voice")}</h3><p>${T("Say your answer, and your words are written in the answer box. Chrome uses Google's speech service for this.")}</p><div class="row"><button class="btn" data-speak="en" type="button"></button><button class="btn" data-speak="ar" type="button"></button></div><p class="live" role="status"></p></div>` : ""}
       </div>
     </div>
     <div id="result"></div>
@@ -307,12 +318,8 @@ function question() {
     drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
     drop.ondragleave = () => drop.classList.remove("over");
     drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addImages(id, [...e.dataTransfer.files]); };
-    if ($("#speak")) $("#speak").onchange = (e) => localStorage.setItem("os-voice", e.target.value);
-    $("#mic").onclick = async () => {
-      const b = $("#mic"); b.disabled = true;
-      if (voice) { await stopVoice(); if (text.isConnected) { text.value = a.text; showMedia(id, $("#work"), true); refresh(); } } else await startVoice(id);
-      b.disabled = false; voiceUi();
-    };
+    $$("[data-speak]").forEach((b) => (b.onclick = () => (voice ? stopVoice() : startVoice(id, b.dataset.speak))));
+    voiceUi();
     $("#done").onclick = () => { a.done = !a.done; save(); if (a.done) return next(); question(); };
     $("#show").onclick = async () => { $("#show").disabled = true; await stopVoice(); if (exam.finished) return; a.shown = true; save(); question(); $(".result").scrollIntoView({ block: "start" }); };
   } else { drawResult($("#result"), id); markInputs($("#work"), x, a); if (a.score === null) score(id); }
@@ -355,7 +362,7 @@ function estimate(x, a) {
 /** Scoring by Claude goes through server.py, so it only exists when the site runs on the student's own PC. */
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const WHY = {
-  online: "This score counts the main ideas found in your answer.",
+  online: "This score counts the main ideas found in your answer. It only looks for English words.",
   login: "Smart scoring is off because Claude is not signed in on this PC, so this score only counts the main ideas.",
   missing: "Smart scoring is off because Claude Code was not found on this PC, so this score only counts the main ideas.",
   limit: "Claude's usage limit is reached, so this score only counts the main ideas.",
@@ -434,7 +441,7 @@ async function copyForAi(id) {
 function scoreCard(x, a) {
   if (a.score === null && a.by !== "self") return `<div class="grade wait" role="status"><b class="pts">…</b><div><h3>${T("Scoring your answer")}</h3><p>${T("You can read the correct answer now, or go to the next question.")}</p></div></div>`;
   const change = `<label class="change">${T("Change my score")} <select>${a.score === null ? `<option selected disabled>${T("Choose")}</option>` : ""}${Array.from({ length: FULL + 1 }, (_, i) => `<option ${i === a.score ? "selected" : ""}>${i}</option>`).join("")}</select></label>`;
-  if (a.score === null) return `<div class="grade half"><b class="pts">?</b><div><h3>${T("Score yourself")}</h3><p>${T("There is no written answer to check. Compare what you had in mind, or what you recorded, with the correct answer, then choose a score.")}</p>${change}</div></div>`;
+  if (a.score === null) return `<div class="grade half"><b class="pts">?</b><div><h3>${T("Score yourself")}</h3><p>${T("There is no written answer to check. Compare what you had in mind with the correct answer, then choose a score.")}</p>${change}</div></div>`;
   const ai = a.by !== "claude" && hasAnswer({ ...a, media: 0 });
   const [, name, tone] = levelOf(a.score);
   const text = a.by === "none" ? `<p>${T("You did not answer this question.")}</p>` : a.by === "me" ? `<p>${T("You chose this score.")}</p>` : a.by === "ideas" ? `<p>${T(WHY[a.why] || WHY.failed)}</p>` : `<p data-t="good"></p><p data-t="missing"></p>`;
@@ -467,7 +474,7 @@ async function finish(msg) {
 }
 const percent = (ids) => Math.round(points(ids) / (ids.length * FULL) * 100);
 function results() {
-  $("#deadline").hidden = true;
+  $("#deadline").hidden = true; $("#home").hidden = false;
   page(`<div class="score" id="score"></div><h2 style="font-size:1.7rem;margin-bottom:6px">${T("Review your answers")}</h2><p class="soft">${T("Open a question to compare your answer with the correct one.")}</p>
     ${exam.order.map((id) => `<details data-id="${id}"><summary><span></span></summary><div class="in"></div></details>`).join("")}`);
   $$("details[data-id]").forEach((d) => {
@@ -477,7 +484,7 @@ function results() {
     d.ontoggle = () => {
       if (!d.open || $(".in", d).childElementCount) return;
       const a = answerOf(id), box = $(".in", d);
-      box.innerHTML = `${questionHtml(x)}<div class="lab-t">${T("Your answer")}</div><div class="mine" dir="auto"></div>${x.blanks ? `<div class="ans-body" lang="en" dir="ltr">${x.blanks}</div>` : ""}<div class="thumbs" data-media="image"></div><div class="thumbs" data-media="audio"></div><div data-result></div>`;
+      box.innerHTML = `${questionHtml(x)}<div class="lab-t">${T("Your answer")}</div><div class="mine" dir="auto"></div>${x.blanks ? `<div class="ans-body" lang="en" dir="ltr">${x.blanks}</div>` : ""}<div class="thumbs" data-media="image"></div><div data-result></div>`;
       drawResult($("[data-result]", box), id);
       $(".mine", box).textContent = a.text || (isDone(id) ? "" : T("You did not answer this question."));
       $$(".blank", box).forEach((el, k) => { el.value = a.blanks[k] || ""; el.readOnly = true; });
@@ -502,11 +509,11 @@ function summary() {
   $$("details[data-id]").forEach((d) => { const v = answerOf(d.dataset.id).score; d.className = v === null ? "" : levelOf(v)[2]; $("summary span", d).textContent = v === null ? T("Not scored yet") : `${v}/${FULL}, ${T(levelOf(v)[1])}`; });
   if (again.length) $("#again").onclick = () => begin(shuffle(again), Math.min(180, Math.max(10, again.length * 3)));
   $("#repeat").onclick = repeat;
-  $("#new").onclick = start;
+  $("#new").onclick = home;
 }
 
 if (!LOCAL) $("#local-note").remove();
 showLanguage();
-if (exam?.finished) results();
+if (exam?.finished) { if (exam.left) start(); else results(); }
 else if (exam && Date.now() >= exam.end) finish(T("Time ran out while the page was closed."));
 else start();

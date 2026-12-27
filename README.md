@@ -38,7 +38,7 @@ A free website for students: get random questions, answer in your own words, and
 |---|---|
 | **Random exam** | A new order every time, with no question numbers, so you can't remember an answer by its place |
 | **Deadline line** | Shows the time left, the exact end time and the questions left. It goes from green to orange to red |
-| **Voice** | Explain the answer out loud, and your words become text |
+| **Voice** | Say the answer in English or Arabic, and your words are written in the answer box |
 | **Picture** | Add a photo of your drawing and compare it with the correct one |
 | **Score** | Out of 10 for each answer, and a percentage for each chapter |
 | **Check with AI** | Copies the question and both answers, ready to paste into any AI chat |
@@ -63,7 +63,7 @@ A mixed question appears when all of its chapters are chosen. To practice the sc
 ## How to Use It
 
 1. Choose the chapters, the number of questions and the time, then press **Start exam**.
-2. Answer in your own words. Type, record your voice, or add a photo of your drawing.
+2. Answer in your own words. Type, speak, or add a photo of your drawing.
 3. Press **Show answer** to see the correct answer and your score. If you only thought about the answer, press **Mark as answered**.
 4. Press **Finish exam** to see your result for each chapter and review every answer.
 
@@ -118,8 +118,8 @@ On Windows you can also double-click `Start Exam.bat`.
 ## Privacy and Security
 
 - No accounts, no ads and no visitor tracking.
-- Answers, photos and recordings are saved only in the visitor's own browser. Starting a new exam deletes the old ones.
-- The voice button may send the sound to the browser's speech service, to turn it into text.
+- Answers and photos are saved only in the visitor's own browser. Starting a new exam deletes the old ones.
+- The voice buttons send the sound to the browser's speech service, to turn it into text. The website does not keep the sound.
 - **Check with AI** only copies text. The visitor chooses where to paste it.
 - The site is hosted on GitHub Pages, so GitHub may record technical data such as IP addresses.
 
