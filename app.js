@@ -390,7 +390,7 @@ function scoreCard(x, a) {
   const [, name, tone] = levelOf(a.score);
   const text = a.by === "none" ? "<p>You did not answer this question.</p>" : a.by === "me" ? "<p>You chose this score.</p>" : a.by === "ideas" ? `<p>${WHY[a.why] || WHY.failed}</p>` : `<p data-t="good"></p><p data-t="missing"></p>`;
   const list = a.by === "ideas" && x.keys.length ? `<p><b>Did you say one of these in your own words? Tap it to count it.</b></p><div class="ideas">${ideas(x, a).map(([k, ok], i) => `<button type="button" data-idea="${i}" aria-pressed="${ok}">${k}</button>`).join("")}</div>` : "";
-  return `<div class="grade ${tone}"><b class="pts">${a.score}<small>/${FULL}</small></b><div><h3>${name}</h3>${text}${list}<div class="row">${ai ? `<button class="btn" type="button" data-ai>Check with AI</button>` : ""}${change}</div>${ai ? `<p class="small">Copies the question, the correct answer and your answer. Paste it into any AI chat, then choose the score it gives you.</p>` : ""}</div></div>`;
+  return `<div class="grade ${tone}"><b class="pts">${a.score}<small>/${FULL}</small></b><div><h3>${a.by === "ideas" && !a.score ? "Check the meaning" : name}</h3>${text}${list}<div class="row">${ai ? `<button class="btn" type="button" data-ai>Check with AI</button>` : ""}${change}</div>${ai ? `<p class="small">Copies the question, the correct answer and your answer. Paste it into any AI chat, then choose the score it gives you.</p>` : ""}</div></div>`;
 }
 function drawResult(el, id) {
   const x = BY_ID[id], a = answerOf(id);
