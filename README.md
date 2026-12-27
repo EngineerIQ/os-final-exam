@@ -54,9 +54,9 @@ A free website for students: get random questions, answer in your own words, and
 | **Chapter 2** | Processes | 11 |
 | **Chapter 3** | CPU scheduling (theory) | 11 |
 | **Chapter 4** | Main memory, up to 4.8 Paging | 11 |
-| **Predicted final** | Mixed questions from all chapters | 4 |
+| **Mixed** | Questions that join several chapters | 4 |
 
-The predicted questions are guesses, not real exam questions. To practice the scheduling calculations, use [CPU Scheduling Practice](https://engineeriq.github.io/cpu-scheduling-practice/).
+A mixed question appears when all of its chapters are chosen. To practice the scheduling calculations, use [CPU Scheduling Practice](https://engineeriq.github.io/cpu-scheduling-practice/).
 
 ---
 
@@ -130,11 +130,3 @@ On Windows you can also double-click `Start Exam.bat`.
 The code is under the [MIT License](LICENSE): you may use, change and share it if you keep the copyright notice.
 
 The license does not cover the course content: the questions and answers in `data.js`, and the drawings in `figures/`. The GitHub logo in the footer belongs to GitHub.
-
----
-
-<div align="center">
-
-**This project is open source: [EngineerIQ on GitHub](https://github.com/EngineerIQ)**
-
-</div>

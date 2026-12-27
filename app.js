@@ -1,7 +1,10 @@
 "use strict";
 const { items: ITEMS } = window.EXAM;
 const BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
-const GROUPS = { 1: "Chapter 1", 2: "Chapter 2", 3: "Chapter 3", 4: "Chapter 4", exam: "Predicted final" };
+const GROUPS = { 1: "Chapter 1", 2: "Chapter 2", 3: "Chapter 3", 4: "Chapter 4" };
+/** A question that mixes chapters is included only when all its chapters are chosen. */
+const fits = (x, groups) => x.chapter.every((c) => groups.includes(String(c)));
+const inChapter = (x, g) => x.chapter.includes(Number(g));
 const FULL = 10;
 const LEVELS = [[9, "Excellent", "good"], [7, "Good", "good"], [5, "Okay", "half"], [1, "Study it again", "miss"], [0, "Not known yet", "miss"]];
 const levelOf = (score) => LEVELS.find(([min]) => score >= min);
@@ -53,9 +56,10 @@ function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-/** Pick n random questions spread evenly over the chosen groups, then mix them all. */
+/** Pick n random questions spread evenly over the chosen chapters, then mix them all. */
 function pick(groups, n) {
-  const spread = groups.flatMap((g) => { const own = shuffle(ITEMS.filter((i) => String(i.chapter) === g)); return own.map((i, k) => [(k + rand(1000) / 1000) / own.length, i.id]); });
+  const chosen = ITEMS.filter((i) => fits(i, groups)), parts = [...new Set(chosen.map((i) => String(i.chapter)))];
+  const spread = parts.flatMap((p) => { const own = shuffle(chosen.filter((i) => String(i.chapter) === p)); return own.map((i, k) => [(k + rand(1000) / 1000) / own.length, i.id]); });
   return shuffle(spread.sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]));
 }
 const norm = (s) => ` ${s.toLowerCase().replace(/<[^>]+>|&nbsp;/g, " ").replace(/[^a-z0-9]+/g, " ").replace(/\bio\b/g, "i o").trim()} `;
@@ -110,10 +114,10 @@ function start() {
   page(`<div class="start"><div>
     <h1>${T("Test yourself before the final")}</h1>
     <p class="lead">${T("The theory questions from your PDF, in a new random order each time. Answer in your own words by typing, speaking, or adding a photo of your drawing. Each answer gets a score out of 10.")}</p>
-    <div class="gantt" aria-hidden="true">${Object.keys(GROUPS).map((g, i) => `<span class="k${i + 1}" style="flex:${Math.max(8, ITEMS.filter((x) => String(x.chapter) === g).length)}">${g === "exam" ? T("Final") : T("Ch {n}", { n: g })}</span>`).join("")}</div>
+    <div class="gantt" aria-hidden="true">${Object.keys(GROUPS).map((g, i) => `<span class="k${i + 1}" style="flex:${ITEMS.filter((x) => inChapter(x, g)).length}">${T("Ch {n}", { n: g })}</span>`).join("")}</div>
     <p class="soft small">${last ? T("Last exam: {pct}% on {n} questions.", last) : T("{n} questions in total.", { n: ITEMS.length })}</p>
   </div><div>
-    ${running ? `<div class="resume row"><p><b>${T("You have an exam running.")}</b><br>${T("It ends at {time}.", { time: time(exam.end) })}</p><button class="btn primary push" id="resume" type="button">${T("Continue")}</button></div>` : ""}
+    ${running ? `<div class="resume row"><p><b>${T("You have an exam running.")}</b><br>${T("It ends at {time}.", { time: time(exam.end) })}</p><div class="row push"><button class="btn" id="ignore" type="button">${T("Ignore")}</button><button class="btn primary" id="resume" type="button">${T("Continue")}</button></div></div>` : ""}
     <form class="setup" id="setup">
       <fieldset><legend>${T("What to include")}</legend>${Object.entries(GROUPS).map(([v, t]) => `<label class="pick"><input type="checkbox" name="g" value="${v}" checked><span>${T(t)}</span></label>`).join("")}</fieldset>
       <fieldset><legend>${T("Questions")}</legend><div id="counts"></div></fieldset>
@@ -122,7 +126,7 @@ function start() {
       <button class="btn primary big">${T("Start exam")}</button>
     </form></div></div>`);
   const form = $("#setup"), groups = () => $$("[name=g]:checked", form).map((x) => x.value);
-  const total = () => ITEMS.filter((i) => groups().includes(String(i.chapter))).length;
+  const total = () => ITEMS.filter((i) => fits(i, groups())).length;
   const val = (n) => Number($(`[name=${n}]:checked`, form)?.value || 0);
   const counts = () => { const t = total(); $("#counts").innerHTML = radios("n", [[t, T("All {n}", { n: t })], ...[30, 20, 10].filter((n) => n < t).map((n) => [n, n])], t); };
   const plan = () => { const n = val("n"); $("#plan").textContent = n ? T("About {m} min for each question. If you start now, it ends at {time}.", { m: Math.max(1, Math.round(val("t") / n * 10) / 10), time: time(Date.now() + val("t") * 6e4) }) : T("Choose at least one part."); $("button.big", form).disabled = !n; };
@@ -137,7 +141,14 @@ function start() {
     if (running && !(await ask(T("Start a new exam? The answers in the running exam will be deleted."), T("Start new exam")))) return;
     begin(pick(groups(), val("n")), val("t"));
   };
-  if (running) $("#resume").onclick = resume;
+  if (running) {
+    $("#resume").onclick = resume;
+    $("#ignore").onclick = async () => {
+      if (exam.order.some(isDone) && !(await ask(T("Ignore this exam? Its answers will be deleted."), T("Ignore")))) return;
+      store("readwrite", (s) => s.clear()).catch(() => {}); // only old pictures; begin() clears them again and reports problems
+      exam = null; localStorage.removeItem("os-exam"); start();
+    };
+  }
 }
 function begin(order, minutes) {
   store("readwrite", (s) => s.clear()).catch(() => toast(T("Pictures and recordings can't be saved in this browser.")));
@@ -432,7 +443,7 @@ function scoreCard(x, a) {
 }
 function drawResult(el, id) {
   const x = BY_ID[id], a = answerOf(id);
-  el.innerHTML = `<div class="result">${scoreCard(x, a)}<h2>${T("Correct answer")}</h2><span class="tag">${T(GROUPS[x.chapter])}</span>${answerHtml(x)}</div>`;
+  el.innerHTML = `<div class="result">${scoreCard(x, a)}<h2>${T("Correct answer")}</h2><span class="tag">${x.chapter.length > 1 ? T("Chapters {list}", { list: x.chapter.join(isAr() ? "، " : ", ") }) : T(GROUPS[x.chapter[0]])}</span>${answerHtml(x)}</div>`;
   $$("[data-t]", el).forEach((p) => { const t = a[p.dataset.t]; if (t) p.textContent = T(p.dataset.t === "good" ? "Right: " : "To add or fix: ") + t; else p.remove(); });
   $$("[data-idea]", el).forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.idea), said = (a.said ??= []);
@@ -486,7 +497,7 @@ function summary() {
   const again = ids.filter((id) => (answerOf(id).score ?? 0) < 7), mins = Math.max(1, Math.round((exam.closed - exam.start) / 6e4));
   $("#score").innerHTML = `<div class="pct">${pct}%</div><div><h1 style="font-size:2rem">${T("{a} out of {b} points", { a: points(ids), b: ids.length * FULL })}</h1>
     <p class="soft">${T("Time used: {time}.", { time: long(mins) })}${wait ? " " + T("Answers not scored yet: {n}.", { n: wait }) : ""}</p>
-    <div class="bars">${Object.keys(GROUPS).map((g, i) => { const own = ids.filter((id) => String(BY_ID[id].chapter) === g); if (!own.length) return ""; const p = percent(own); return `<span>${T(GROUPS[g])}</span><div class="bar"><i style="width:${p}%;background:var(${["--c1", "--c2", "--c3", "--c4", "--gold", "--bad"][i]})"></i></div><b>${p}%</b>`; }).join("")}</div>
+    <div class="bars">${Object.keys(GROUPS).map((g, i) => { const own = ids.filter((id) => inChapter(BY_ID[id], g)); if (!own.length) return ""; const p = percent(own); return `<span>${T(GROUPS[g])}</span><div class="bar"><i style="width:${p}%;background:var(${["--c1", "--c2", "--c3", "--c4"][i]})"></i></div><b>${p}%</b>`; }).join("")}</div>
     <div class="row">${again.length ? `<button class="btn primary" id="again" type="button">${T("Practice the {n} below 7", { n: again.length })}</button>` : ""}<button class="btn ${again.length ? "" : "primary"}" id="repeat" type="button">${T("Repeat exam")}</button><button class="btn" id="new" type="button">${T("New exam")}</button></div></div>`;
   $$("details[data-id]").forEach((d) => { const v = answerOf(d.dataset.id).score; d.className = v === null ? "" : levelOf(v)[2]; $("summary span", d).textContent = v === null ? T("Not scored yet") : `${v}/${FULL}, ${T(levelOf(v)[1])}`; });
   if (again.length) $("#again").onclick = () => begin(shuffle(again), Math.min(180, Math.max(10, again.length * 3)));

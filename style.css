@@ -35,7 +35,7 @@ main{max-width:1240px;margin:0 auto;padding:clamp(20px,3.5vw,44px) clamp(14px,3v
 .start .lead{font-size:1.18rem;max-width:33em;color:var(--soft)}
 .gantt{display:flex;margin:30px 0 8px;height:64px;border-radius:10px;overflow:hidden;font:700 1.2rem var(--display)}
 .gantt span{display:grid;place-items:center;color:var(--panel);min-width:0}[data-theme=dark] .gantt span{color:#10123a}
-.gantt .k1{background:var(--c1)}.gantt .k2{background:var(--c2)}.gantt .k3{background:var(--c3)}.gantt .k4{background:var(--c4)}.gantt .k5{background:var(--gold)}.gantt .k6{background:var(--bad)}
+.gantt .k1{background:var(--c1)}.gantt .k2{background:var(--c2)}.gantt .k3{background:var(--c3)}.gantt .k4{background:var(--c4)}
 .setup,.card{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:clamp(18px,2.6vw,32px)}
 fieldset{border:0;padding:0;margin:0 0 22px}legend{font:700 1.15rem var(--display);padding:0;margin-bottom:9px}
 .pick{display:inline-flex;margin:0 0 8px;margin-inline-end:7px;cursor:pointer}.pick input{position:absolute;opacity:0}
