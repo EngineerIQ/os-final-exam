@@ -84,36 +84,43 @@ const themeBtn = $("#theme");
 const showTheme = () => (themeBtn.textContent = T(document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme"));
 themeBtn.onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; localStorage.setItem("os-theme", t); showTheme(); };
 
-const langBtn = $("#lang");
 /** Text that stays on every page: header, windows and footer. */
 function showLanguage() {
   document.title = T("OS Final: test yourself");
   $$("[data-text]").forEach((el) => (el.textContent = T(el.dataset.text)));
-  langBtn.textContent = isAr() ? "English" : "العربية"; langBtn.lang = isAr() ? "en" : "ar";
+  $("#lang").setAttribute("aria-label", T("Language"));
+  $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === document.documentElement.lang)));
   showTheme();
 }
-langBtn.onclick = async () => {
+async function setLanguage(l) {
+  if (l === document.documentElement.lang) return;
   await stopVoice();
-  const l = isAr() ? "en" : "ar";
   Object.assign(document.documentElement, { lang: l, dir: l === "ar" ? "rtl" : "ltr" }); localStorage.setItem("os-lang", l);
   showLanguage();
   if ($("#setup")) start(); else if (exam.finished) results(); else resume();
-};
+}
+$$("[data-lang]").forEach((b) => (b.onclick = () => setLanguage(b.dataset.lang)));
 
 let urls = [];
 /** Swap the page content; frees the old picture and sound links. */
+/* ---------- pages: home, exam and score have their own address, so a reload or the Back button keeps the right one ---------- */
+let routing = false;
+function at(name) { if (location.hash !== `#/${name}`) history[routing ? "replaceState" : "pushState"](null, "", `#/${name}`); }
+/** Open the page the address asks for. A new visit has no page in its address and opens the home page. */
+function route() {
+  if (exam && !exam.finished && Date.now() >= exam.end) return finish(T("Time ran out while the page was closed."));
+  routing = true;
+  if (!exam || !/^#\/(exam|score)$/.test(location.hash)) start(); else if (exam.finished) results(); else resume();
+  routing = false;
+}
+window.onpopstate = async () => { $$("dialog[open]").forEach((d) => d.close()); await stopVoice(); route(); };
 function page(html) { urls.forEach(URL.revokeObjectURL); urls = []; app.innerHTML = html; scrollTo(0, 0); app.focus({ preventScroll: true }); }
 const link = (blob) => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
 
 /* ---------- start ---------- */
-/** The start page is reachable from everywhere; a finished exam stays open for review from there. */
-async function home() {
-  await stopVoice();
-  if (exam?.finished) { exam.left = true; save(); }
-  start();
-}
-$("#home").onclick = home;
+$("#home").onclick = async () => { await stopVoice(); start(); };
 function start() {
+  at("home");
   const running = exam && !exam.finished;
   const last = JSON.parse(localStorage.getItem("os-last") || "null");
   $("#deadline").hidden = $("#home").hidden = true;
@@ -148,7 +155,7 @@ function start() {
     if (running && !(await ask(T("Start a new exam? The answers in the running exam will be deleted."), T("Start new exam")))) return;
     begin(pick(groups(), val("n")), val("t"));
   };
-  if (exam?.finished) $("#review").onclick = () => { exam.left = false; save(); results(); };
+  if (exam?.finished) $("#review").onclick = results;
   if (running) {
     $("#resume").onclick = resume;
     $("#ignore").onclick = async () => {
@@ -170,7 +177,7 @@ async function repeat() {
   await stopVoice();
   begin(shuffle(exam.order), Math.round((exam.end - exam.start) / 6e4));
 }
-function resume() { drawDeadline(); question(); }
+function resume() { at("exam"); drawDeadline(); question(); }
 
 /* ---------- deadline line ---------- */
 function drawDeadline() {
@@ -474,6 +481,7 @@ async function finish(msg) {
 }
 const percent = (ids) => Math.round(points(ids) / (ids.length * FULL) * 100);
 function results() {
+  at("score");
   $("#deadline").hidden = true; $("#home").hidden = false;
   page(`<div class="score" id="score"></div><h2 style="font-size:1.7rem;margin-bottom:6px">${T("Review your answers")}</h2><p class="soft">${T("Open a question to compare your answer with the correct one.")}</p>
     ${exam.order.map((id) => `<details data-id="${id}"><summary><span></span></summary><div class="in"></div></details>`).join("")}`);
@@ -509,11 +517,9 @@ function summary() {
   $$("details[data-id]").forEach((d) => { const v = answerOf(d.dataset.id).score; d.className = v === null ? "" : levelOf(v)[2]; $("summary span", d).textContent = v === null ? T("Not scored yet") : `${v}/${FULL}, ${T(levelOf(v)[1])}`; });
   if (again.length) $("#again").onclick = () => begin(shuffle(again), Math.min(180, Math.max(10, again.length * 3)));
   $("#repeat").onclick = repeat;
-  $("#new").onclick = home;
+  $("#new").onclick = start;
 }
 
 if (!LOCAL) $("#local-note").remove();
 showLanguage();
-if (exam?.finished) { if (exam.left) start(); else results(); }
-else if (exam && Date.now() >= exam.end) finish(T("Time ran out while the page was closed."));
-else start();
+route();

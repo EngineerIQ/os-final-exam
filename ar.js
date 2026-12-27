@@ -27,7 +27,7 @@ window.AR = {
   "Repeat the exam with the same questions? Your answers and scores from this one will be deleted.": "هل تريد إعادة الامتحان بالأسئلة نفسها؟ ستُحذف إجاباتك ودرجاتك الحالية.",
   "Repeat exam": "إعادة الامتحان",
   "Pictures can't be saved in this browser.": "لا يمكن حفظ الصور في هذا المتصفح.",
-  "Home": "الرئيسية",
+  "Home": "الرئيسية", "Language": "اللغة",
 
   "left": "الوقت المتبقي", "Started {time}": "بدأ {time}", "Ends at": "ينتهي", "your score": "درجتك",
   "1 question left": "بقي سؤال واحد", "{n} questions left": "الأسئلة المتبقية: {n}", "All questions answered": "أجبت عن كل الأسئلة",
