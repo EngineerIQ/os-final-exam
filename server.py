@@ -91,6 +91,10 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128  # the default of 5 drops files when several pages open at once
+
+
 if __name__ == "__main__":
     print(f"The exam website is running at http://localhost:{PORT}")
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    Server(("127.0.0.1", PORT), Handler).serve_forever()
