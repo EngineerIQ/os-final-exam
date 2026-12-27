@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 HERE = pathlib.Path(__file__).parent.resolve()
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
 HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
+PUBLIC = re.compile(r"/(index\.html|style\.css|app\.js|data\.js|figures/\w+\.png)?")
 MODEL = "sonnet"
 MAX_BODY, MAX_TEXT, MAX_IMAGES = 12_000_000, 12_000, 3
 ITEMS = {i["id"]: i for i in json.loads((HERE / "data.js").read_text(encoding="utf-8").removeprefix("window.EXAM = ").rstrip().rstrip(";"))["items"]}
@@ -54,6 +55,12 @@ def grade(item, text, blanks, images):
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a): super().__init__(*a, directory=str(HERE))
+
+    def send_head(self):
+        """Serve only the website's own files, and only to this PC's address (GET and HEAD)."""
+        if self.headers.get("Host") not in HOSTS: return self.send_error(403)
+        if not PUBLIC.fullmatch(self.path.split("?")[0]): return self.send_error(404)
+        return super().send_head()
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
