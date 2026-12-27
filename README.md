@@ -26,3 +26,9 @@ You need Python. Double-click `Start Exam.bat`, or run `python server.py` and op
 On your PC, [Claude Code](https://code.claude.com/docs) can also score the meaning of your answers with your own account. Sign in once with `claude auth login`. Your answers and photos are then sent to Claude.
 
 This is a study tool made by a student. The predicted questions are guesses, not real exam questions.
+
+## License
+
+The code is under the [MIT License](LICENSE): you may use, change and share it if you keep the copyright notice.
+
+The license does not cover the course content: the questions and answers in `data.js`, and the drawings in `figures/`. The GitHub logo in the footer belongs to GitHub.
