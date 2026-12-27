@@ -36,6 +36,7 @@ A free website for students: get random questions, answer in your own words, and
 
 | Feature | What it does |
 |---|---|
+| **All questions** | Every question in chapter order, labeled CH1 to CH4. Press the arrow to see its answer |
 | **Random exam** | A new order every time, with no question numbers, so you can't remember an answer by its place |
 | **Deadline line** | Shows the time left, the exact end time and the questions left. It goes from green to orange to red |
 | **Voice** | Say the answer in English or Arabic, and your words are written in the answer box |
@@ -66,7 +67,7 @@ A mixed question appears when all of its chapters are chosen. To practice the sc
 1. Choose the chapters, the number of questions and the time, then press **Start exam**.
 2. Answer in your own words. Type, or press a microphone button and speak. For a drawing question, draw on paper and compare.
 3. Press **Show answer** to see the correct answer and your score. If yours was right, press **Mark as correct**. If you only thought about the answer, press **Mark as answered**.
-4. Press **Finish exam** to see your result for each chapter and review every answer.
+4. Press **Finish exam** to see your result for each chapter and review every answer. **Cancel exam** deletes the exam and returns to the home page, with no score.
 
 ---
 
@@ -75,6 +76,7 @@ A mixed question appears when all of its chapters are chosen. To practice the sc
 | Case | Score |
 |---|---|
 | **Written or spoken answer** | The website looks for the main ideas in your text, in English |
+| **The card is blue: Check the meaning** | Few of the expected words were found. It does not mean your answer is wrong |
 | **You said an idea in your own words** | Tap the idea to count it |
 | **You want the meaning checked** | Press **Check with AI**, paste the text into any AI chat, then enter the score it gives you. It works for answers in Arabic too |
 | **Fill in the blanks** | Each blank is compared with the correct answer |

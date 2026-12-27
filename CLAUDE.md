@@ -31,9 +31,9 @@ Restart `server.py` after `data.js` changes, because it reads the questions once
 
 **Script order matters:** `data.js` (`window.EXAM`), then `ar.js` (`window.AR`), then `app.js`.
 
-**State.** One global `exam` object, saved to localStorage as `os-exam` on every change. It holds the question order, the end time and the answers by question id. `answer.by` says where a score came from: `claude`, `ideas`, `me` (chosen by the student), `none` (no answer) or `self` (waiting for the student to choose). A score with `by: "me"` must never be overwritten by automatic scoring.
+**State.** One global `exam` object, saved to localStorage as `os-exam` on every change. It holds the question order, the end time and the answers by question id. `answer.by` says where a score came from: `claude`, `ideas`, `me` (chosen by the student), `none` (no answer) or `self` (waiting for the student to choose). A low `ideas` score is shown in a neutral color, never red, because counting words can't prove an answer wrong. A score with `by: "me"` must never be overwritten by automatic scoring.
 
-**Pages.** `start()`, `resume()` and `results()` draw home, exam and score into `#app`. Each sets its own hash (`#/home`, `#/exam`, `#/score`) through `at()`, and `route()` picks the page after a reload or the Back button. Anything that leaves a question must `await stopVoice()` first, so the last spoken words are saved.
+**Pages.** `start()`, `list()`, `resume()` and `results()` draw home, all questions, exam and score into `#app`. Each sets its own hash (`#/home`, `#/questions`, `#/exam`, `#/score`) through `at()`, and `route()` picks the page after a reload or the Back button. Anything that leaves a question must `await stopVoice()` first, so the last spoken words are saved.
 
 **Languages.** The English sentence is the key: `T("text {n}", { n })` looks it up in `ar.js`, and fixed text in `index.html` uses `data-text`. Changing an English sentence means changing its key in `ar.js` as well; a missing key silently shows English. Question content has its own fields, `qAr` and `aAr`. `aAr` is null for fill-in-the-blank questions, which stay in English. In Arabic, the English question stays visible because the real exam is in English. Use logical CSS properties (`margin-inline-start`), and keep drawings and the deadline line left to right.
 
@@ -46,7 +46,7 @@ Restart `server.py` after `data.js` changes, because it reads the questions once
 - Before every push that changes `app.js`, `ar.js`, `data.js` or `style.css`, raise the number in all four `?v=` addresses in `index.html`. Browsers keep these files for 10 minutes, and an old script with a new page breaks the site.
 - Never edit `data.js` or `figures/` by hand; the next build overwrites them.
 - `item.chapter` is a list. A question that mixes chapters appears only when all of them are chosen.
-- Do not show question numbers or ids anywhere, including the address. Students must not remember an answer by its place. The only label on an answer is its chapter.
+- Do not show question numbers or ids anywhere, including the address. Students must not remember an answer by its place. The only label is the chapter, also on the All questions page, which is the one place with a fixed order.
 - Theory only: no scheduling calculations and no C++ questions.
 - Students answer in their own words. Scoring is about meaning, never about spelling or matching the book.
 - No emojis in the interface.

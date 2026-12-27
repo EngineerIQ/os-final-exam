@@ -13,7 +13,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 .big{font:700 1.35rem var(--display);padding:15px 34px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.push{margin-inline-start:auto}
 .top{position:sticky;top:0;z-index:5;display:flex;gap:26px;align-items:center;padding:10px clamp(14px,3vw,36px);background:var(--panel);border-bottom:1.5px solid var(--line)}
-.tools{display:flex;gap:8px;margin-inline-start:auto}.tools .btn{white-space:nowrap}
+.tools{display:flex;gap:8px;margin-inline-start:auto}.tools .btn{white-space:nowrap}#theme{display:grid;place-items:center;width:44px;padding:0!important}
 .switch{display:flex;padding:3px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel)}.switch button{font:600 .95rem "Segoe UI",Tahoma,sans-serif;min-height:36px;padding:2px 14px;border:0;border-radius:7px;background:none;color:var(--soft);cursor:pointer;white-space:nowrap}.switch button:hover{color:inherit}.switch button[aria-pressed=true]{background:var(--brand);color:var(--on-brand)}
 .brand{font:700 1.3rem var(--display);white-space:nowrap}
 main{max-width:1240px;margin:0 auto;padding:clamp(20px,3.5vw,44px) clamp(14px,3vw,36px) 70px}
@@ -80,6 +80,15 @@ table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid v
 details{background:var(--panel);border:1.5px solid var(--line);border-inline-start-width:8px;border-radius:12px;margin:0 0 10px}details.good{border-inline-start-color:var(--ok)}details.half{border-inline-start-color:var(--mid)}details.miss{border-inline-start-color:var(--bad)}
 summary{cursor:pointer;padding:13px 18px;font-weight:600}summary span{color:var(--soft);font-weight:400;font-size:.9rem;display:block}.in{padding:0 20px 20px}.mine{white-space:pre-wrap;overflow-wrap:anywhere}
 
+/* all questions */
+.study{margin-top:26px;padding-top:20px;border-top:1.5px solid var(--line)}.study h2{font-size:1.45rem;margin-bottom:4px}.study p{margin:0 0 12px}
+.list{max-width:980px;margin:0 auto}.list h1{font-size:clamp(2rem,4vw,2.9rem)}.list h2{font-size:1.6rem;margin:36px 0 12px;scroll-margin-top:92px}
+.list>details{border-inline-start-width:1.5px}.list>details>summary{display:flex;align-items:center;gap:14px;list-style:none}.list>details>summary::-webkit-details-marker{display:none}
+.list>details>summary::after{content:"";flex:none;width:10px;height:10px;margin:-5px 4px 0;border:solid var(--ink);border-width:0 2.5px 2.5px 0;rotate:45deg}.list>[open]>summary::after{rotate:225deg;margin-top:5px}
+.list summary .t{flex:1;min-width:0;color:var(--ink);font-weight:600;font-size:1rem}.list summary .chs{display:flex;flex-wrap:wrap;gap:4px;flex:none;max-width:92px}
+.ch{direction:ltr;font-size:.8rem;border-radius:6px;padding:2px 7px;color:var(--panel)}.ch.k1{background:var(--c1)}.ch.k2{background:var(--c2)}.ch.k3{background:var(--c3)}.ch.k4{background:var(--c4)}
+.list .q-en{margin:4px 0 16px}
+
 dialog{border:1.5px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:26px;max-width:min(94vw,1000px)}dialog::backdrop{background:#080a2acc}[data-theme=dark] dialog::backdrop{background:#000b}#ask{max-width:430px}#ask p{margin:0 0 18px}#copy{width:640px}#copy p{margin:0 0 12px}#copy textarea{min-height:300px;margin-bottom:12px}
 #toast{position:fixed;width:max-content;left:50%;bottom:26px;translate:-50% 0;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 22px;font-weight:600;max-width:92vw;z-index:9}#toast:empty{display:none}
 /* footer */
@@ -98,3 +107,4 @@ body{min-height:100vh;display:flex;flex-direction:column}main{width:100%;flex:1}
 /* phone header: buttons, then time and score, then the deadline line across the full width */
 @media (max-width:700px){.top{gap:10px 14px}.top:has(#home:not([hidden])) .tools{flex:1 0 100%}.top:has(#home:not([hidden])) :is(.tools .btn,.switch,.switch button){flex:1 1 auto}
 .deadline{grid-template-columns:1fr auto;gap:8px 12px}.deadline>:nth-child(2){grid-row:2;grid-column:1/-1}.total{display:flex;flex-direction:row-reverse;align-items:baseline;gap:7px}.total b{font-size:1.5rem}.track{height:12px}.track .now,.track .end{top:-4px;bottom:-4px}.ends{margin-top:7px}.ends>*{white-space:nowrap}.result{scroll-margin-top:170px}}
+@media (max-width:700px){.nav .btn{flex:1 1 auto}.nav .push{margin:0}.tools #theme{flex:0 0 44px!important}.list>details>summary{gap:10px;padding:13px 12px}.list .in{padding:0 14px 16px}.list summary .chs{max-width:44px}}

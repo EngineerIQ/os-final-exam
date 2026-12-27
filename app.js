@@ -7,7 +7,8 @@ const fits = (x, groups) => x.chapter.every((c) => groups.includes(String(c)));
 const inChapter = (x, g) => x.chapter.includes(Number(g));
 const FULL = 10;
 const LEVELS = [[9, "Excellent", "good"], [7, "Good", "good"], [5, "Okay", "half"], [1, "Study it again", "miss"], [0, "Not known yet", "miss"]];
-const levelOf = (score) => LEVELS.find(([min]) => score >= min);
+/** Counting words can't tell that an answer is wrong, so a low score from it gets a neutral color, not red. */
+const levelOf = (x, a) => (a.by === "ideas" && x.keys.length && a.score < 5 ? [0, "Check the meaning", "check"] : LEVELS.find(([min]) => a.score >= min));
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -55,6 +56,11 @@ const long = (min) => {
 };
 const isDone = (id) => { const a = exam.answers[id]; return !!a && (a.shown || a.done || hasAnswer(a)); };
 const hasAnswer = (a) => !!(a.text.trim() || a.blanks.some(Boolean));
+/** The question as one line of plain text; tables are left out. */
+function plainQ(x) {
+  const t = document.createElement("template"); t.innerHTML = isAr() ? x.qAr : x.q; $$("table", t.content).forEach((e) => e.remove()); $$("li,br", t.content).forEach((e) => e.after(" "));
+  return t.content.textContent.replace(/\s+/g, " ").trim();
+}
 let toastTimer;
 function toast(msg) { $("#toast").textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("#toast").textContent = ""), 7000); }
 function ask(text, yes) {
@@ -65,7 +71,13 @@ $$("#ask button").forEach((b) => (b.onclick = () => $("#ask").close(b.value)));
 $("#copy button").onclick = () => $("#copy").close();
 
 const themeBtn = $("#theme");
-const showTheme = () => (themeBtn.textContent = T(document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme"));
+const SUN = '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>', MOON = '<path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/>';
+/** The icon shows the theme you switch to; its name is there for screen readers and on hover. */
+function showTheme() {
+  const dark = document.documentElement.dataset.theme === "dark", name = T(dark ? "Light theme" : "Dark theme");
+  themeBtn.innerHTML = `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dark ? SUN : MOON}</svg>`;
+  themeBtn.title = name; themeBtn.setAttribute("aria-label", name);
+}
 themeBtn.onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; localStorage.setItem("os-theme", t); showTheme(); };
 
 /** Text that stays on every page: header, windows and footer. */
@@ -81,18 +93,18 @@ async function setLanguage(l) {
   await stopVoice();
   Object.assign(document.documentElement, { lang: l, dir: l === "ar" ? "rtl" : "ltr" }); localStorage.setItem("os-lang", l);
   showLanguage();
-  if ($("#setup")) start(); else if (exam.finished) results(); else resume();
+  if ($("#setup")) start(); else if ($("#list")) list($$("#list [data-id][open]").map((d) => d.dataset.id)); else if (exam.finished) results(); else resume();
 }
 $$("[data-lang]").forEach((b) => (b.onclick = () => setLanguage(b.dataset.lang)));
 
-/* ---------- pages: home, exam and score have their own address, so a reload or the Back button keeps the right one ---------- */
+/* ---------- pages: home, questions, exam and score have their own address, so a reload or the Back button keeps the right one ---------- */
 let routing = false;
 function at(name) { if (location.hash !== `#/${name}`) history[routing ? "replaceState" : "pushState"](null, "", `#/${name}`); }
 /** Open the page the address asks for. A new visit has no page in its address and opens the home page. */
 function route() {
   if (exam && !exam.finished && Date.now() >= exam.end) return finish(T("Time ran out while the page was closed."));
   routing = true;
-  if (!exam || !/^#\/(exam|score)$/.test(location.hash)) start(); else if (exam.finished) results(); else resume();
+  if (location.hash === "#/questions") list(); else if (!exam || !/^#\/(exam|score)$/.test(location.hash)) start(); else if (exam.finished) results(); else resume();
   routing = false;
 }
 window.onpopstate = async () => { $$("dialog[open]").forEach((d) => d.close()); await stopVoice(); route(); };
@@ -111,7 +123,8 @@ function start() {
     <h1>${T("Test yourself before the final")}</h1>
     <p class="lead">${T("The theory questions from your PDF, in a new random order each time. Answer in your own words by typing or speaking. Each answer gets a score out of 10.")}</p>
     <div class="gantt" aria-hidden="true">${Object.keys(GROUPS).map((g, i) => `<span class="k${i + 1}" style="flex:${ITEMS.filter((x) => inChapter(x, g)).length}">${T("Ch {n}", { n: g })}</span>`).join("")}</div>
-    <p class="soft small">${last ? T("Last exam: {pct}% on {n} questions.", last) : T("{n} questions in total.", { n: ITEMS.length })}</p>${exam?.finished ? `<p><button class="btn" id="review" type="button">${T("Review your answers")}</button></p>` : ""}
+    <p class="soft small">${last ? T("Last exam: {pct}% on {n} questions.", last) : T("{n} questions in total.", { n: ITEMS.length })}</p>
+    <div class="study"><h2>${T("Study first")}</h2><p class="soft">${T("Read all the questions in chapter order, each with its answer.")}</p><div class="row"><button class="btn" id="all" type="button">${T("All questions")}</button>${exam?.finished ? `<button class="btn" id="review" type="button">${T("Review your answers")}</button>` : ""}</div></div>
   </div><div>
     ${running ? `<div class="resume row"><p><b>${T("You have an exam running.")}</b><br>${T("It ends at {time}.", { time: time(exam.end) })}</p><div class="row push"><button class="btn" id="ignore" type="button">${T("Ignore")}</button><button class="btn primary" id="resume" type="button">${T("Continue")}</button></div></div>` : ""}
     <form class="setup" id="setup">
@@ -137,14 +150,35 @@ function start() {
     if (running && !(await ask(T("Start a new exam? The answers in the running exam will be deleted."), T("Start new exam")))) return;
     begin(pick(groups(), val("n")), val("t"));
   };
+  $("#all").onclick = () => list();
   if (exam?.finished) $("#review").onclick = results;
   if (running) {
     $("#resume").onclick = resume;
-    $("#ignore").onclick = async () => {
-      if (exam.order.some(isDone) && !(await ask(T("Ignore this exam? Its answers will be deleted."), T("Ignore")))) return;
-      exam = null; localStorage.removeItem("os-exam"); start();
-    };
+    $("#ignore").onclick = () => drop("Ignore this exam? Its answers will be deleted.", "Ignore");
   }
+}
+/** Delete the running exam and go home. Asks first when it has answers. */
+async function drop(text, yes) {
+  if (exam.order.some(isDone) && !(await ask(T(text), T(yes)))) return;
+  await stopVoice();
+  exam = null; localStorage.removeItem("os-exam"); start();
+}
+
+/* ---------- all questions, in chapter order, to read before the exam ---------- */
+function list(open = []) {
+  at("questions");
+  $("#deadline").hidden = true; $("#home").hidden = false;
+  const parts = [...Object.keys(GROUPS).map((g) => [T(GROUPS[g]), ITEMS.filter((x) => String(x.chapter) === g)]), [T("Mixed chapters"), ITEMS.filter((x) => x.chapter.length > 1)]];
+  page(`<section class="list" id="list"><h1>${T("All questions")}</h1><p class="soft">${T("In chapter order. Press the arrow to see the answer.")}</p>
+    <div class="row">${parts.map(([name], i) => `<button class="btn" data-jump="${i}" type="button">${name}</button>`).join("")}</div>
+    ${parts.map(([name, own]) => `<h2>${name}</h2>${own.map((x) => `<details data-id="${x.id}"><summary><span class="chs">${x.chapter.map((c) => `<b class="ch k${c}">CH${c}</b>`).join("")}</span><span class="t">${plainQ(x)}</span></summary><div class="in"></div></details>`).join("")}`).join("")}</section>`);
+  $$("[data-jump]").forEach((b) => (b.onclick = () => $$("#list h2")[b.dataset.jump].scrollIntoView({ block: "start" })));
+  $$("#list [data-id]").forEach((d) => {
+    const x = BY_ID[d.dataset.id];
+    // the line above already has the whole question, so repeat it only for its English text
+    const show = () => { if (d.open && !$(".in", d).childElementCount) $(".in", d).innerHTML = (isAr() ? `<div class="q-en" lang="en" dir="ltr">${x.q}</div>` : "") + answerHtml(x); };
+    d.ontoggle = show; d.open = open.includes(x.id); show();
+  });
 }
 function begin(order, minutes) {
   const now = Date.now();
@@ -270,7 +304,7 @@ function question() {
       ${x.draw && edit ? `<p class="soft small">${T("This question asks for a drawing. Draw it on paper, then compare it with the correct one.")}</p>` : ""}
     </div>
     <div id="result"></div>
-    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>${T("Previous")}</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">${T("Next")}</button><button class="btn" id="finish" type="button">${T("Finish exam")}</button>${edit ? "" : `<button class="btn" id="redo" type="button">${T("Repeat question")}</button>`}${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? T("Marked as answered") : T("Mark as answered")}</button><button class="btn primary" id="show" type="button">${T("Show answer")}</button>` : `<button class="btn push" id="correct" type="button"></button>`}</div>
+    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>${T("Previous")}</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">${T("Next")}</button><button class="btn" id="finish" type="button">${T("Finish exam")}</button><button class="btn" id="cancel" type="button">${T("Cancel exam")}</button>${edit ? "" : `<button class="btn" id="redo" type="button">${T("Repeat question")}</button>`}${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? T("Marked as answered") : T("Mark as answered")}</button><button class="btn primary" id="show" type="button">${T("Show answer")}</button>` : `<button class="btn push" id="correct" type="button"></button>`}</div>
   </section>`);
   const text = $("#text"); text.value = a.text;
   text.oninput = () => { a.text = text.value; save(); refresh(); };
@@ -284,6 +318,7 @@ function question() {
   $("#prev").onclick = () => go(exam.pos - 1);
   $("#next").onclick = next;
   $("#finish").onclick = askFinish;
+  $("#cancel").onclick = () => drop("Cancel this exam? Its answers will be deleted, with no score.", "Cancel exam");
   refresh();
 }
 /* ---------- checking ---------- */
@@ -396,10 +431,10 @@ function scoreCard(x, a) {
   const change = `<label class="change">${T("Change my score")} <select>${a.score === null ? `<option selected disabled>${T("Choose")}</option>` : ""}${Array.from({ length: FULL + 1 }, (_, i) => `<option ${i === a.score ? "selected" : ""}>${i}</option>`).join("")}</select></label>`;
   if (a.score === null) return `<div class="grade half"><b class="pts">?</b><div><h3>${T("Score yourself")}</h3><p>${T("There is no written answer to check. Compare what you had in mind with the correct answer, then choose a score.")}</p>${change}</div></div>`;
   const ai = a.by !== "claude" && hasAnswer(a);
-  const [, name, tone] = levelOf(a.score);
+  const [, name, tone] = levelOf(x, a);
   const text = a.by === "none" ? `<p>${T("You did not answer this question.")}</p>` : a.by === "me" ? `<p>${T("You chose this score.")}</p>` : a.by === "ideas" ? `<p>${T(WHY[a.why] || WHY.failed)}</p>` : `<p data-t="good"></p><p data-t="missing"></p>`;
   const list = a.by === "ideas" && x.keys.length ? `<p><b>${T("Did you say one of these in your own words? Tap it to count it.")}</b></p><div class="ideas">${ideas(x, a).map(([k, ok], i) => `<button type="button" data-idea="${i}" lang="en" dir="ltr" aria-pressed="${ok}">${k}</button>`).join("")}</div>` : "";
-  return `<div class="grade ${tone}"><b class="pts">${a.score}<small>/${FULL}</small></b><div><h3>${T(a.by === "ideas" && !a.score ? "Check the meaning" : name)}</h3>${text}${list}<div class="row">${ai ? `<button class="btn" type="button" data-ai>${T("Check with AI")}</button>` : ""}${change}</div>${ai ? `<p class="small">${T("Copies the question, the correct answer and your answer. Paste it into any AI chat, then choose the score it gives you.")}</p>` : ""}</div></div>`;
+  return `<div class="grade ${tone}"><b class="pts">${a.score}<small>/${FULL}</small></b><div><h3>${T(name)}</h3>${text}${list}<div class="row">${ai ? `<button class="btn" type="button" data-ai>${T("Check with AI")}</button>` : ""}${change}</div>${ai ? `<p class="small">${T("Copies the question, the correct answer and your answer. Paste it into any AI chat, then choose the score it gives you.")}</p>` : ""}</div></div>`;
 }
 function drawResult(el, id) {
   const x = BY_ID[id], a = answerOf(id);
@@ -432,8 +467,7 @@ function results() {
   page(`<div class="score" id="score"></div><h2 style="font-size:1.7rem;margin-bottom:6px">${T("Review your answers")}</h2><p class="soft">${T("Open a question to compare your answer with the correct one.")}</p>
     ${exam.order.map((id) => `<details data-id="${id}"><summary><span></span></summary><div class="in"></div></details>`).join("")}`);
   $$("details[data-id]").forEach((d) => {
-    const id = d.dataset.id, x = BY_ID[id], t = document.createElement("template"); t.innerHTML = isAr() ? x.qAr : x.q; $$("table", t.content).forEach((e) => e.remove()); $$("li,br", t.content).forEach((e) => e.after(" "));
-    const plain = t.content.textContent.replace(/\s+/g, " ").trim();
+    const id = d.dataset.id, x = BY_ID[id], plain = plainQ(x);
     $("summary", d).prepend(plain.length > 130 ? plain.slice(0, 130) + "…" : plain);
     d.ontoggle = () => {
       if (!d.open || $(".in", d).childElementCount) return;
@@ -460,7 +494,7 @@ function summary() {
     <p class="soft">${T("Time used: {time}.", { time: long(mins) })}${wait ? " " + T("Answers not scored yet: {n}.", { n: wait }) : ""}</p>
     <div class="bars">${Object.keys(GROUPS).map((g, i) => { const own = ids.filter((id) => inChapter(BY_ID[id], g)); if (!own.length) return ""; const p = percent(own); return `<span>${T(GROUPS[g])}</span><div class="bar"><i style="width:${p}%;background:var(${["--c1", "--c2", "--c3", "--c4"][i]})"></i></div><b>${p}%</b>`; }).join("")}</div>
     <div class="row">${again.length ? `<button class="btn primary" id="again" type="button">${T("Practice the {n} below 7", { n: again.length })}</button>` : ""}<button class="btn ${again.length ? "" : "primary"}" id="repeat" type="button">${T("Repeat exam")}</button><button class="btn" id="new" type="button">${T("New exam")}</button></div></div>`;
-  $$("details[data-id]").forEach((d) => { const v = answerOf(d.dataset.id).score; d.className = v === null ? "" : levelOf(v)[2]; $("summary span", d).textContent = v === null ? T("Not scored yet") : `${v}/${FULL}, ${T(levelOf(v)[1])}`; });
+  $$("details[data-id]").forEach((d) => { const a = answerOf(d.dataset.id), v = a.score, level = v === null ? null : levelOf(BY_ID[d.dataset.id], a); d.className = level?.[2] ?? ""; $("summary span", d).textContent = v === null ? T("Not scored yet") : `${v}/${FULL}, ${T(level[1])}`; });
   if (again.length) $("#again").onclick = () => begin(shuffle(again), Math.min(180, Math.max(10, again.length * 3)));
   $("#repeat").onclick = repeat;
   $("#new").onclick = start;
