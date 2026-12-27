@@ -1,5 +1,5 @@
 "use strict";
-const { items: ITEMS, chapters: CHAPTERS } = window.EXAM;
+const { items: ITEMS } = window.EXAM;
 const BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 const GROUPS = { 1: "Chapter 1", 2: "Chapter 2", 3: "Chapter 3", 4: "Chapter 4", exam: "Predicted final" };
 const FULL = 10;
@@ -9,6 +9,16 @@ const MAX_IMAGE = 20 * 1024 * 1024;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const app = $("#app");
+
+/* ---------- language: English text is the key, ar.js holds the Arabic ---------- */
+const isAr = () => document.documentElement.lang === "ar";
+const T = (text, values = {}) => ((isAr() && window.AR[text]) || text).replace(/\{(\w+)\}/g, (_, k) => values[k]);
+/** In Arabic the exam's English question stays visible, because the real exam is in English. */
+const questionHtml = (x) => (isAr() ? `<div class="q">${x.qAr}</div><div class="q-en" lang="en" dir="ltr">${x.q}</div>` : `<div class="q">${x.q}</div>`);
+const answerHtml = (x) => {
+  const own = `<div class="ans-body" lang="en" dir="ltr">${x.a}</div>`;
+  return isAr() && x.aAr ? `<div class="ans-body">${x.aAr}</div><details class="in-en"><summary>${T("The answer in English, as you write it in the exam")}</summary><div class="in">${own}</div></details>` : own;
+};
 
 /* ---------- saved state: text in localStorage, pictures and recordings in IndexedDB ---------- */
 let exam = null;
@@ -49,8 +59,11 @@ function pick(groups, n) {
   return shuffle(spread.sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]));
 }
 const norm = (s) => ` ${s.toLowerCase().replace(/<[^>]+>|&nbsp;/g, " ").replace(/[^a-z0-9]+/g, " ").replace(/\bio\b/g, "i o").trim()} `;
-const time = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-const long = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`);
+const time = (t) => new Date(t).toLocaleTimeString(isAr() ? "ar-u-nu-latn" : "en-US", { hour: "numeric", minute: "2-digit" });
+const long = (min) => {
+  const h = Math.floor(min / 60), n = min % 60, whole = [h && `${h} h`, n && `${n} min`].filter(Boolean).join(" ");
+  return !isAr() || window.AR[whole] ? T(whole) : h ? T("{h} h {n} min", { h, n }) : T("{n} min", { n });
+};
 const isDone = (id) => { const a = exam.answers[id]; return !!a && (a.shown || a.done || hasAnswer(a)); };
 const hasAnswer = (a) => !!(a.text.trim() || a.media > 0 || a.blanks.some(Boolean));
 let toastTimer;
@@ -64,9 +77,24 @@ $("#copy button").onclick = () => $("#copy").close();
 $("#zoom button").onclick = () => $("#zoom").close();
 
 const themeBtn = $("#theme");
-const showTheme = () => (themeBtn.textContent = document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme");
+const showTheme = () => (themeBtn.textContent = T(document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme"));
 themeBtn.onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; localStorage.setItem("os-theme", t); showTheme(); };
-showTheme();
+
+const langBtn = $("#lang");
+/** Text that stays on every page: header, windows and footer. */
+function showLanguage() {
+  document.title = T("OS Final: test yourself");
+  $$("[data-text]").forEach((el) => (el.textContent = T(el.dataset.text)));
+  langBtn.textContent = isAr() ? "English" : "العربية"; langBtn.lang = isAr() ? "en" : "ar";
+  showTheme();
+}
+langBtn.onclick = async () => {
+  await stopVoice();
+  const l = isAr() ? "en" : "ar";
+  Object.assign(document.documentElement, { lang: l, dir: l === "ar" ? "rtl" : "ltr" }); localStorage.setItem("os-lang", l);
+  showLanguage();
+  if ($("#setup")) start(); else if (exam.finished) results(); else resume();
+};
 
 let urls = [];
 /** Swap the page content; frees the old picture and sound links. */
@@ -80,24 +108,24 @@ function start() {
   $("#deadline").hidden = true;
   const radios = (name, list, on) => list.map(([v, t]) => `<label class="pick"><input type="radio" name="${name}" value="${v}" ${v === on ? "checked" : ""}><span>${t}</span></label>`).join("");
   page(`<div class="start"><div>
-    <h1>Test yourself before the final</h1>
-    <p class="lead">The theory questions from your PDF, in a new random order each time. Answer in your own words by typing, speaking, or adding a photo of your drawing. Each answer gets a score out of 10.</p>
-    <div class="gantt" aria-hidden="true">${Object.keys(GROUPS).map((g, i) => `<span class="k${i + 1}" style="flex:${Math.max(8, ITEMS.filter((x) => String(x.chapter) === g).length)}">${g === "exam" ? "Final" : "Ch " + g}</span>`).join("")}</div>
-    <p class="soft small">${last ? `Last exam: ${last.pct}% on ${last.n} questions.` : `${ITEMS.length} questions in total.`}</p>
+    <h1>${T("Test yourself before the final")}</h1>
+    <p class="lead">${T("The theory questions from your PDF, in a new random order each time. Answer in your own words by typing, speaking, or adding a photo of your drawing. Each answer gets a score out of 10.")}</p>
+    <div class="gantt" aria-hidden="true">${Object.keys(GROUPS).map((g, i) => `<span class="k${i + 1}" style="flex:${Math.max(8, ITEMS.filter((x) => String(x.chapter) === g).length)}">${g === "exam" ? T("Final") : T("Ch {n}", { n: g })}</span>`).join("")}</div>
+    <p class="soft small">${last ? T("Last exam: {pct}% on {n} questions.", last) : T("{n} questions in total.", { n: ITEMS.length })}</p>
   </div><div>
-    ${running ? `<div class="resume row"><p><b>You have an exam running.</b><br>It ends at ${time(exam.end)}.</p><button class="btn primary push" id="resume" type="button">Continue</button></div>` : ""}
+    ${running ? `<div class="resume row"><p><b>${T("You have an exam running.")}</b><br>${T("It ends at {time}.", { time: time(exam.end) })}</p><button class="btn primary push" id="resume" type="button">${T("Continue")}</button></div>` : ""}
     <form class="setup" id="setup">
-      <fieldset><legend>What to include</legend>${Object.entries(GROUPS).map(([v, t]) => `<label class="pick"><input type="checkbox" name="g" value="${v}" checked><span>${t}</span></label>`).join("")}</fieldset>
-      <fieldset><legend>Questions</legend><div id="counts"></div></fieldset>
-      <fieldset><legend>Time</legend>${radios("t", [[30, "30 min"], [60, "1 h"], [90, "1 h 30 min"], [120, "2 h"], [180, "3 h"]], 180)}</fieldset>
+      <fieldset><legend>${T("What to include")}</legend>${Object.entries(GROUPS).map(([v, t]) => `<label class="pick"><input type="checkbox" name="g" value="${v}" checked><span>${T(t)}</span></label>`).join("")}</fieldset>
+      <fieldset><legend>${T("Questions")}</legend><div id="counts"></div></fieldset>
+      <fieldset><legend>${T("Time")}</legend>${radios("t", [30, 60, 90, 120, 180].map((m) => [m, long(m)]), 180)}</fieldset>
       <p id="plan" class="soft"></p>
-      <button class="btn primary big">Start exam</button>
+      <button class="btn primary big">${T("Start exam")}</button>
     </form></div></div>`);
   const form = $("#setup"), groups = () => $$("[name=g]:checked", form).map((x) => x.value);
   const total = () => ITEMS.filter((i) => groups().includes(String(i.chapter))).length;
   const val = (n) => Number($(`[name=${n}]:checked`, form)?.value || 0);
-  const counts = () => { const t = total(); $("#counts").innerHTML = radios("n", [[t, `All ${t}`], ...[30, 20, 10].filter((n) => n < t).map((n) => [n, n])], t); };
-  const plan = () => { const n = val("n"); $("#plan").textContent = n ? `About ${Math.max(1, Math.round(val("t") / n * 10) / 10)} min for each question. If you start now, it ends at ${time(Date.now() + val("t") * 6e4)}.` : "Choose at least one part."; $("button.big", form).disabled = !n; };
+  const counts = () => { const t = total(); $("#counts").innerHTML = radios("n", [[t, T("All {n}", { n: t })], ...[30, 20, 10].filter((n) => n < t).map((n) => [n, n])], t); };
+  const plan = () => { const n = val("n"); $("#plan").textContent = n ? T("About {m} min for each question. If you start now, it ends at {time}.", { m: Math.max(1, Math.round(val("t") / n * 10) / 10), time: time(Date.now() + val("t") * 6e4) }) : T("Choose at least one part."); $("button.big", form).disabled = !n; };
   form.onchange = (e) => {
     if (e.target.name === "g") counts();
     if (e.target.name === "n") { const need = val("n") * 3, t = [30, 60, 90, 120, 180].find((x) => x >= need) || 180; $(`[name=t][value="${t}"]`, form).checked = true; }
@@ -106,21 +134,20 @@ function start() {
   counts(); plan();
   form.onsubmit = async (e) => {
     e.preventDefault();
-    if (running && !(await ask("Start a new exam? The answers in the running exam will be deleted.", "Start new exam"))) return;
+    if (running && !(await ask(T("Start a new exam? The answers in the running exam will be deleted."), T("Start new exam")))) return;
     begin(pick(groups(), val("n")), val("t"));
   };
   if (running) $("#resume").onclick = resume;
 }
 function begin(order, minutes) {
-  store("readwrite", (s) => s.clear()).catch(() => toast("Pictures and recordings can't be saved in this browser."));
+  store("readwrite", (s) => s.clear()).catch(() => toast(T("Pictures and recordings can't be saved in this browser.")));
   const now = Date.now();
   exam = { id: String(now), order, pos: 0, start: now, end: now + minutes * 6e4, warned: 0, answers: {}, finished: false };
   save(); resume();
 }
 /** The same questions again, also the ones answered right, in a new order and with the full time. */
 async function repeat() {
-  const n = exam.order.length;
-  if (!(await ask(`Repeat the exam with ${n === 1 ? "the same question" : `all ${n} questions`}? Your answers and scores from this one will be deleted.`, "Repeat exam"))) return;
+  if (!(await ask(T("Repeat the exam with the same questions? Your answers and scores from this one will be deleted."), T("Repeat exam")))) return;
   await stopVoice();
   begin(shuffle(exam.order), Math.round((exam.end - exam.start) / 6e4));
 }
@@ -129,10 +156,10 @@ function resume() { drawDeadline(); question(); }
 /* ---------- deadline line ---------- */
 function drawDeadline() {
   $("#deadline").hidden = false;
-  $("#deadline").innerHTML = `<div class="clock" role="timer"><span></span><small>left</small></div><div><div class="track"><div class="left"></div><div class="now"></div><div class="end"></div></div><div class="ends"><span>Started ${time(exam.start)}</span><b id="left"></b><span>Ends at <b>${time(exam.end)}</b></span></div></div><div class="total"><b></b><small>your score</small></div>`;
+  $("#deadline").innerHTML = `<div class="clock" role="timer"><span></span><small>${T("left")}</small></div><div><div class="track"><div class="left"></div><div class="now"></div><div class="end"></div></div><div class="ends"><span>${T("Started {time}", { time: time(exam.start) })}</span><b id="left"></b><span>${T("Ends at")} <b>${time(exam.end)}</b></span></div></div><div class="total"><b></b><small>${T("your score")}</small></div>`;
   tick();
 }
-function countLeft() { const n = exam.order.filter((id) => !isDone(id)).length; $("#left").textContent = n ? `${n} question${n === 1 ? "" : "s"} left` : "All questions answered"; }
+function countLeft() { const n = exam.order.filter((id) => !isDone(id)).length; $("#left").textContent = n === 1 ? T("1 question left") : n ? T("{n} questions left", { n }) : T("All questions answered"); }
 function tick() {
   if (!exam || exam.finished || $("#deadline").hidden) return;
   const ms = Math.max(0, exam.end - Date.now()), s = Math.ceil(ms / 1000), used = Math.min(1, 1 - ms / (exam.end - exam.start));
@@ -141,40 +168,42 @@ function tick() {
   $(".track .left").style.width = `${100 - used * 100}%`; $(".track .now").style.left = `${used * 100}%`;
   countLeft(); showTotal();
   const level = s <= 60 ? 2 : s <= 600 ? 1 : 0;
-  if (level > exam.warned) { exam.warned = level; save(); if (s) toast(level === 2 ? "Less than 1 minute left." : "10 minutes left."); }
-  if (!ms) finish("Time is up. Your exam has ended.");
+  if (level > exam.warned) { exam.warned = level; save(); if (s) toast(level === 2 ? T("Less than 1 minute left.") : T("10 minutes left.")); }
+  if (!ms) finish(T("Time is up. Your exam has ended."));
 }
 setInterval(tick, 500);
 
 /* ---------- voice ---------- */
 let voice = null;
+/** The Arabic page lets the student choose; the English page always listens for English. */
+const speaksArabic = () => isAr() && localStorage.getItem("os-voice") === "ar";
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 async function startVoice(id) {
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("This browser can't record sound. Open the site in Chrome.");
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast(T("This browser can't record sound. Open the site in Chrome."));
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { return toast(e.name === "NotFoundError" ? "No microphone was found." : "The microphone is blocked. Allow it from the icon beside the address, then try again."); }
+  catch (e) { return toast(e.name === "NotFoundError" ? T("No microphone was found.") : T("The microphone is blocked. Allow it from the icon beside the address, then try again.")); }
   if (voice || exam.finished || exam.order[exam.pos] !== id || answerOf(id).shown) return stream.getTracks().forEach((t) => t.stop());
   const v = (voice = { id, words: [], on: true, note: "" }), chunks = [];
   v.rec = new MediaRecorder(stream);
   v.rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   v.saved = new Promise((ok) => (v.rec.onstop = async () => {
     stream.getTracks().forEach((t) => t.stop());
-    try { if (chunks.length) await addMedia(id, "audio", new Blob(chunks, { type: v.rec.mimeType })); } catch { toast("The recording could not be saved."); }
+    try { if (chunks.length) await addMedia(id, "audio", new Blob(chunks, { type: v.rec.mimeType })); } catch { toast(T("The recording could not be saved.")); }
     ok();
   }));
   v.rec.start(1000);
   v.heard = Promise.resolve();
   if (Speech) {
     const r = (v.speech = new Speech());
-    r.lang = "en-US"; r.continuous = true; r.interimResults = true;
+    r.lang = speaksArabic() ? "ar-IQ" : "en-US"; r.continuous = true; r.interimResults = true;
     v.heard = new Promise((ok) => {
       r.onresult = (e) => { let now = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (e.results[i].isFinal) v.words.push(t); else now += t + " "; } live([...v.words, now].join(" ")); };
-      r.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") { v.dead = true; v.note = "Your voice is being recorded, but it can't be turned into text right now."; live(v.words.join(" ") || v.note); } };
+      r.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") { v.dead = true; v.note = T("Your voice is being recorded, but it can't be turned into text right now."); live(v.words.join(" ") || v.note); } };
       r.onend = () => { if (v.on && !v.dead) { try { r.start(); return; } catch { v.dead = true; } } if (!v.on) ok(); else v.onDead = ok; };
       try { r.start(); } catch { v.dead = true; ok(); }
     });
-  } else v.note = "Your voice is being recorded. This browser can't turn it into text.";
+  } else v.note = T("Your voice is being recorded. This browser can't turn it into text.");
   voiceUi();
 }
 function live(t) { const el = $(".live"); if (el) el.textContent = t; }
@@ -194,8 +223,8 @@ async function stopVoice() {
 }
 function voiceUi() {
   const b = $("#mic"); if (!b) return;
-  b.textContent = voice ? "Stop recording" : "Record my answer"; b.classList.toggle("rec", !!voice);
-  live(voice ? voice.note || "Listening. Speak in English." : "");
+  b.textContent = voice ? T("Stop recording") : T("Record my answer"); b.classList.toggle("rec", !!voice);
+  live(voice ? voice.note || T(speaksArabic() ? "Listening. Speak in Arabic." : "Listening. Speak in English.") : "");
 }
 
 /* ---------- question ---------- */
@@ -204,36 +233,36 @@ function next() {
   if (exam.pos < exam.order.length - 1) return go(exam.pos + 1);
   const open = exam.order.findIndex((id) => !isDone(id));
   if (open < 0 || open === exam.pos) return askFinish();
-  toast("That was the last one. Back to a question you skipped."); return go(open);
+  toast(T("That was the last one. Back to a question you skipped.")); return go(open);
 }
 async function askFinish() {
   const left = exam.order.filter((q) => !isDone(q)).length;
-  if (await ask(left ? `${left} question${left === 1 ? " has" : "s have"} no answer yet. Finish the exam now?` : "Finish the exam and see your score?", "Finish exam")) finish();
+  if (await ask(left ? T("Questions with no answer yet: {n}. Finish the exam now?", { n: left }) : T("Finish the exam and see your score?"), T("Finish exam"))) finish();
 }
 async function showMedia(id, el, edit) {
   let list = [];
-  try { list = await mediaOf(id); } catch { toast("Saved pictures and recordings could not be opened."); }
+  try { list = await mediaOf(id); } catch { toast(T("Saved pictures and recordings could not be opened.")); }
   if (!el.isConnected) return;
   for (const kind of ["image", "audio"]) {
     const spot = $(`[data-media=${kind}]`, el); spot.innerHTML = "";
     for (const m of list.filter((x) => x.type === kind)) {
       const d = document.createElement("div"); d.className = "thumb";
       if (kind === "image") {
-        d.innerHTML = `<button class="view" type="button"><img alt="Your picture"></button>`;
+        d.innerHTML = `<button class="view" type="button"><img alt="${T("Your picture")}"></button>`;
         $("img", d).src = link(m.blob);
         $(".view", d).onclick = () => { $("#zoom img").src = $("img", d).src; $("#zoom").showModal(); };
       } else { d.innerHTML = `<audio controls></audio>`; $("audio", d).src = link(m.blob); d.style.width = "100%"; }
-      if (edit) { const x = document.createElement("button"); x.type = "button"; x.className = "rm"; x.textContent = "Remove"; x.onclick = async () => { await store("readwrite", (s) => s.delete(m.key)); answerOf(id).media--; save(); d.remove(); refresh(); }; d.append(x); }
+      if (edit) { const x = document.createElement("button"); x.type = "button"; x.className = "rm"; x.textContent = T("Remove"); x.onclick = async () => { await store("readwrite", (s) => s.delete(m.key)); answerOf(id).media--; save(); d.remove(); refresh(); }; d.append(x); }
       spot.append(d);
     }
   }
 }
 async function addImages(id, files) {
   for (const f of files) {
-    if (!f.type.startsWith("image/")) { toast("Please choose a picture file."); continue; }
-    if (f.size > MAX_IMAGE) { toast("That picture is too big. The limit is 20 MB."); continue; }
-    try { await createImageBitmap(f).then((b) => b.close()); } catch { toast("This picture can't be opened. Use JPG or PNG."); continue; }
-    try { await addMedia(id, "image", f); } catch { toast("The picture could not be saved."); }
+    if (!f.type.startsWith("image/")) { toast(T("Please choose a picture file.")); continue; }
+    if (f.size > MAX_IMAGE) { toast(T("That picture is too big. The limit is 20 MB.")); continue; }
+    try { await createImageBitmap(f).then((b) => b.close()); } catch { toast(T("This picture can't be opened. Use JPG or PNG.")); continue; }
+    try { await addMedia(id, "image", f); } catch { toast(T("The picture could not be saved.")); }
   }
   if (exam.order[exam.pos] === id && $("#work")) { showMedia(id, $("#work"), true); refresh(); }
 }
@@ -242,24 +271,24 @@ async function go(i) { await stopVoice(); if (exam.finished) return; exam.pos = 
 
 function question() {
   const id = exam.order[exam.pos], x = BY_ID[id], a = answerOf(id), edit = !a.shown;
-  const picture = x.draw ? "This question asks for a drawing. Draw it on paper and add a photo." : "Add a photo of your paper if you wrote or drew the answer.";
+  const picture = x.draw ? T("This question asks for a drawing. Draw it on paper and add a photo.") : T("Add a photo of your paper if you wrote or drew the answer.");
   page(`<section class="card exam">
-    <div class="q">${x.q}</div>
+    ${questionHtml(x)}
     <div id="work">
-      ${x.blanks ? `<div class="ans-body" id="blanks">${x.blanks}</div>` : ""}
-      <label class="lab-t" for="text">${x.blanks ? "Notes (optional)" : "Your answer"}</label>
-      <textarea id="text" ${edit ? "" : "readonly"} placeholder="${edit ? "Write what you understand, in your own words. You can also record your voice below." : "No written answer"}"></textarea>
+      ${x.blanks ? `<div class="ans-body" id="blanks" lang="en" dir="ltr">${x.blanks}</div>` : ""}
+      <label class="lab-t" for="text">${x.blanks ? T("Notes (optional)") : T("Your answer")}</label>
+      <textarea id="text" dir="auto" ${edit ? "" : "readonly"} placeholder="${edit ? T("Write what you understand, in your own words. You can also record your voice below.") : T("No written answer")}"></textarea>
       <div class="media">
-        <div class="box ${x.draw && edit ? "want" : ""}" id="drop"><h3>Picture</h3>${edit ? `<p>${picture} You can also drop it here or paste it.</p><input type="file" id="file" accept="image/*" multiple hidden><button class="btn" id="choose" type="button">Add picture</button>` : ""}<div class="thumbs" data-media="image"></div></div>
-        <div class="box"><h3>Voice</h3>${edit ? `<p>Explain the answer out loud. Your words are added to your answer as text. Chrome uses Google's speech service for this.</p><button class="btn" id="mic" type="button">Record my answer</button><p class="live" aria-live="off"></p>` : ""}<div class="thumbs" data-media="audio"></div></div>
+        <div class="box ${x.draw && edit ? "want" : ""}" id="drop"><h3>${T("Picture")}</h3>${edit ? `<p>${picture} ${T("You can also drop it here or paste it.")}</p><input type="file" id="file" accept="image/*" multiple hidden><button class="btn" id="choose" type="button">${T("Add picture")}</button>` : ""}<div class="thumbs" data-media="image"></div></div>
+        <div class="box"><h3>${T("Voice")}</h3>${edit ? `<p>${T("Explain the answer out loud. Your words are added to your answer as text. Chrome uses Google's speech service for this.")}</p>${isAr() ? `<label class="change">${T("I will speak in")} <select id="speak"><option value="en">${T("English")}</option><option value="ar" ${speaksArabic() ? "selected" : ""}>${T("Arabic")}</option></select></label>` : ""}<button class="btn" id="mic" type="button">${T("Record my answer")}</button><p class="live" aria-live="off"></p>` : ""}<div class="thumbs" data-media="audio"></div></div>
       </div>
     </div>
     <div id="result"></div>
-    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>Previous</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">Next</button><button class="btn" id="finish" type="button">Finish exam</button><button class="btn" id="repeat" type="button">Repeat exam</button>${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? "Marked as answered" : "Mark as answered"}</button><button class="btn primary" id="show" type="button">Show answer</button>` : ""}</div>
+    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>${T("Previous")}</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">${T("Next")}</button><button class="btn" id="finish" type="button">${T("Finish exam")}</button><button class="btn" id="repeat" type="button">${T("Repeat exam")}</button>${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? T("Marked as answered") : T("Mark as answered")}</button><button class="btn primary" id="show" type="button">${T("Show answer")}</button>` : ""}</div>
   </section>`);
   const text = $("#text"); text.value = a.text;
   text.oninput = () => { a.text = text.value; save(); refresh(); };
-  $$("#work .blank").forEach((el, i) => { el.value = a.blanks[i] || ""; el.readOnly = !edit; el.setAttribute("aria-label", `Blank ${i + 1}`); el.oninput = () => { a.blanks[i] = el.value; save(); refresh(); }; });
+  $$("#work .blank").forEach((el, i) => { el.value = a.blanks[i] || ""; el.readOnly = !edit; el.setAttribute("aria-label", T("Blank {n}", { n: i + 1 })); el.oninput = () => { a.blanks[i] = el.value; save(); refresh(); }; });
   if (edit) {
     const drop = $("#drop"), file = $("#file");
     $("#choose").onclick = () => file.click();
@@ -267,6 +296,7 @@ function question() {
     drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
     drop.ondragleave = () => drop.classList.remove("over");
     drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addImages(id, [...e.dataTransfer.files]); };
+    if ($("#speak")) $("#speak").onchange = (e) => localStorage.setItem("os-voice", e.target.value);
     $("#mic").onclick = async () => {
       const b = $("#mic"); b.disabled = true;
       if (voice) { await stopVoice(); if (text.isConnected) { text.value = a.text; showMedia(id, $("#work"), true); refresh(); } } else await startVoice(id);
@@ -344,7 +374,7 @@ async function work(id) {
   else try {
     const images = await Promise.all(pics.map((m) => photo(m.blob)));
     const blanks = x.blanks ? checkBlanks(x, a.blanks).map((_, i) => a.blanks[i] || "") : [];
-    const r = await fetch("/api/grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, text: a.text.slice(0, 9000), blanks, images }) });
+    const r = await fetch("/api/grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, text: a.text.slice(0, 9000), blanks, images, lang: document.documentElement.lang }) });
     const d = await r.json();
     got = r.ok ? { score: d.score, by: "claude", good: d.good, missing: d.missing } : { score: estimate(x, a), by: "ideas", why: d.error };
   } catch { got = { score: estimate(x, a), by: "ideas", why: "failed" }; }
@@ -372,7 +402,7 @@ function aiMessage(x, a, photos) {
 
 I answered from my own understanding, so score the meaning, not the book's words. Don't take marks off for grammar, spelling or simple words. The correct answer has more detail than I need, so look for the main ideas. If the question says to choose some parts, score only that many. Take marks off for main ideas that are missing or wrong.${drawing}
 
-Reply in simple English with: the score out of ${FULL}, what I got right, and what I should add or fix.
+Reply in ${isAr() ? "simple Arabic, but keep the technical terms in English," : "simple English"} with: the score out of ${FULL}, what I got right, and what I should add or fix.
 
 QUESTION
 ${plain(x.q)}${x.blanks ? "\n" + plain(x.blanks) : ""}
@@ -387,23 +417,23 @@ async function copyForAi(id) {
   let photos = 0;
   try { photos = (await mediaOf(id)).filter((m) => m.type === "image").length; } catch { /* the text is enough */ }
   const text = aiMessage(BY_ID[id], answerOf(id), photos);
-  try { await navigator.clipboard.writeText(text); toast(`Copied. Paste it into ChatGPT, Gemini or Claude${photos ? " and attach your photo" : ""}, then choose the score here.`); }
+  try { await navigator.clipboard.writeText(text); toast(T(photos ? "Copied. Paste it into ChatGPT, Gemini or Claude and attach your photo, then choose the score here." : "Copied. Paste it into ChatGPT, Gemini or Claude, then choose the score here.")); }
   catch { const d = $("#copy"); $("textarea", d).value = text; d.showModal(); $("textarea", d).select(); }
 }
 function scoreCard(x, a) {
-  if (a.score === null && a.by !== "self") return `<div class="grade wait" role="status"><b class="pts">…</b><div><h3>Scoring your answer</h3><p>You can read the correct answer now, or go to the next question.</p></div></div>`;
-  const change = `<label class="change">Change my score <select>${a.score === null ? "<option selected disabled>Choose</option>" : ""}${Array.from({ length: FULL + 1 }, (_, i) => `<option ${i === a.score ? "selected" : ""}>${i}</option>`).join("")}</select></label>`;
-  if (a.score === null) return `<div class="grade half"><b class="pts">?</b><div><h3>Score yourself</h3><p>There is no written answer to check. Compare what you had in mind, or what you recorded, with the correct answer, then choose a score.</p>${change}</div></div>`;
+  if (a.score === null && a.by !== "self") return `<div class="grade wait" role="status"><b class="pts">…</b><div><h3>${T("Scoring your answer")}</h3><p>${T("You can read the correct answer now, or go to the next question.")}</p></div></div>`;
+  const change = `<label class="change">${T("Change my score")} <select>${a.score === null ? `<option selected disabled>${T("Choose")}</option>` : ""}${Array.from({ length: FULL + 1 }, (_, i) => `<option ${i === a.score ? "selected" : ""}>${i}</option>`).join("")}</select></label>`;
+  if (a.score === null) return `<div class="grade half"><b class="pts">?</b><div><h3>${T("Score yourself")}</h3><p>${T("There is no written answer to check. Compare what you had in mind, or what you recorded, with the correct answer, then choose a score.")}</p>${change}</div></div>`;
   const ai = a.by !== "claude" && hasAnswer({ ...a, media: 0 });
   const [, name, tone] = levelOf(a.score);
-  const text = a.by === "none" ? "<p>You did not answer this question.</p>" : a.by === "me" ? "<p>You chose this score.</p>" : a.by === "ideas" ? `<p>${WHY[a.why] || WHY.failed}</p>` : `<p data-t="good"></p><p data-t="missing"></p>`;
-  const list = a.by === "ideas" && x.keys.length ? `<p><b>Did you say one of these in your own words? Tap it to count it.</b></p><div class="ideas">${ideas(x, a).map(([k, ok], i) => `<button type="button" data-idea="${i}" aria-pressed="${ok}">${k}</button>`).join("")}</div>` : "";
-  return `<div class="grade ${tone}"><b class="pts">${a.score}<small>/${FULL}</small></b><div><h3>${a.by === "ideas" && !a.score ? "Check the meaning" : name}</h3>${text}${list}<div class="row">${ai ? `<button class="btn" type="button" data-ai>Check with AI</button>` : ""}${change}</div>${ai ? `<p class="small">Copies the question, the correct answer and your answer. Paste it into any AI chat, then choose the score it gives you.</p>` : ""}</div></div>`;
+  const text = a.by === "none" ? `<p>${T("You did not answer this question.")}</p>` : a.by === "me" ? `<p>${T("You chose this score.")}</p>` : a.by === "ideas" ? `<p>${T(WHY[a.why] || WHY.failed)}</p>` : `<p data-t="good"></p><p data-t="missing"></p>`;
+  const list = a.by === "ideas" && x.keys.length ? `<p><b>${T("Did you say one of these in your own words? Tap it to count it.")}</b></p><div class="ideas">${ideas(x, a).map(([k, ok], i) => `<button type="button" data-idea="${i}" lang="en" dir="ltr" aria-pressed="${ok}">${k}</button>`).join("")}</div>` : "";
+  return `<div class="grade ${tone}"><b class="pts">${a.score}<small>/${FULL}</small></b><div><h3>${T(a.by === "ideas" && !a.score ? "Check the meaning" : name)}</h3>${text}${list}<div class="row">${ai ? `<button class="btn" type="button" data-ai>${T("Check with AI")}</button>` : ""}${change}</div>${ai ? `<p class="small">${T("Copies the question, the correct answer and your answer. Paste it into any AI chat, then choose the score it gives you.")}</p>` : ""}</div></div>`;
 }
 function drawResult(el, id) {
   const x = BY_ID[id], a = answerOf(id);
-  el.innerHTML = `<div class="result">${scoreCard(x, a)}<h2>Correct answer</h2><span class="tag">${GROUPS[x.chapter]}</span><div class="ans-body">${x.a}</div></div>`;
-  $$("[data-t]", el).forEach((p) => { const t = a[p.dataset.t]; if (t) p.textContent = (p.dataset.t === "good" ? "Right: " : "To add or fix: ") + t; else p.remove(); });
+  el.innerHTML = `<div class="result">${scoreCard(x, a)}<h2>${T("Correct answer")}</h2><span class="tag">${T(GROUPS[x.chapter])}</span>${answerHtml(x)}</div>`;
+  $$("[data-t]", el).forEach((p) => { const t = a[p.dataset.t]; if (t) p.textContent = T(p.dataset.t === "good" ? "Right: " : "To add or fix: ") + t; else p.remove(); });
   $$("[data-idea]", el).forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.idea), said = (a.said ??= []);
     if (said.includes(i)) said.splice(said.indexOf(i), 1); else if (b.getAttribute("aria-pressed") === "false") said.push(i); else return;
@@ -427,18 +457,18 @@ async function finish(msg) {
 const percent = (ids) => Math.round(points(ids) / (ids.length * FULL) * 100);
 function results() {
   $("#deadline").hidden = true;
-  page(`<div class="score" id="score"></div><h2 style="font-size:1.7rem;margin-bottom:6px">Review your answers</h2><p class="soft">Open a question to compare your answer with the correct one.</p>
+  page(`<div class="score" id="score"></div><h2 style="font-size:1.7rem;margin-bottom:6px">${T("Review your answers")}</h2><p class="soft">${T("Open a question to compare your answer with the correct one.")}</p>
     ${exam.order.map((id) => `<details data-id="${id}"><summary><span></span></summary><div class="in"></div></details>`).join("")}`);
-  $$("details").forEach((d) => {
-    const id = d.dataset.id, x = BY_ID[id], t = document.createElement("template"); t.innerHTML = x.q; $$("table", t.content).forEach((e) => e.remove()); $$("li,br", t.content).forEach((e) => e.after(" "));
+  $$("details[data-id]").forEach((d) => {
+    const id = d.dataset.id, x = BY_ID[id], t = document.createElement("template"); t.innerHTML = isAr() ? x.qAr : x.q; $$("table", t.content).forEach((e) => e.remove()); $$("li,br", t.content).forEach((e) => e.after(" "));
     const plain = t.content.textContent.replace(/\s+/g, " ").trim();
     $("summary", d).prepend(plain.length > 130 ? plain.slice(0, 130) + "…" : plain);
     d.ontoggle = () => {
       if (!d.open || $(".in", d).childElementCount) return;
       const a = answerOf(id), box = $(".in", d);
-      box.innerHTML = `<div class="q">${x.q}</div><div class="lab-t">Your answer</div><div class="mine"></div>${x.blanks ? `<div class="ans-body">${x.blanks}</div>` : ""}<div class="thumbs" data-media="image"></div><div class="thumbs" data-media="audio"></div><div data-result></div>`;
+      box.innerHTML = `${questionHtml(x)}<div class="lab-t">${T("Your answer")}</div><div class="mine" dir="auto"></div>${x.blanks ? `<div class="ans-body" lang="en" dir="ltr">${x.blanks}</div>` : ""}<div class="thumbs" data-media="image"></div><div class="thumbs" data-media="audio"></div><div data-result></div>`;
       drawResult($("[data-result]", box), id);
-      $(".mine", box).textContent = a.text || (isDone(id) ? "" : "You did not answer this question.");
+      $(".mine", box).textContent = a.text || (isDone(id) ? "" : T("You did not answer this question."));
       $$(".blank", box).forEach((el, k) => { el.value = a.blanks[k] || ""; el.readOnly = true; });
       markInputs(box, x, a); showMedia(id, box, false);
     };
@@ -454,16 +484,18 @@ function summary() {
   const ids = exam.order, pct = percent(ids), wait = ids.filter((id) => answerOf(id).score === null).length;
   localStorage.setItem("os-last", JSON.stringify({ pct, n: ids.length }));
   const again = ids.filter((id) => (answerOf(id).score ?? 0) < 7), mins = Math.max(1, Math.round((exam.closed - exam.start) / 6e4));
-  $("#score").innerHTML = `<div class="pct">${pct}%</div><div><h1 style="font-size:2rem">${points(ids)} out of ${ids.length * FULL} points</h1>
-    <p class="soft">Time used: ${long(mins)}.${wait ? ` ${wait} answer${wait === 1 ? " is" : "s are"} not scored yet.` : ""}</p>
-    <div class="bars">${Object.keys(GROUPS).map((g, i) => { const own = ids.filter((id) => String(BY_ID[id].chapter) === g); if (!own.length) return ""; const p = percent(own); return `<span>${GROUPS[g]}</span><div class="bar"><i style="width:${p}%;background:var(${["--c1", "--c2", "--c3", "--c4", "--gold", "--bad"][i]})"></i></div><b>${p}%</b>`; }).join("")}</div>
-    <div class="row">${again.length ? `<button class="btn primary" id="again" type="button">Practice the ${again.length} below 7</button>` : ""}<button class="btn ${again.length ? "" : "primary"}" id="repeat" type="button">Repeat exam</button><button class="btn" id="new" type="button">New exam</button></div></div>`;
-  $$("details").forEach((d) => { const v = answerOf(d.dataset.id).score; d.className = v === null ? "" : levelOf(v)[2]; $("summary span", d).textContent = v === null ? "Not scored yet" : `${v}/${FULL}, ${levelOf(v)[1]}`; });
+  $("#score").innerHTML = `<div class="pct">${pct}%</div><div><h1 style="font-size:2rem">${T("{a} out of {b} points", { a: points(ids), b: ids.length * FULL })}</h1>
+    <p class="soft">${T("Time used: {time}.", { time: long(mins) })}${wait ? " " + T("Answers not scored yet: {n}.", { n: wait }) : ""}</p>
+    <div class="bars">${Object.keys(GROUPS).map((g, i) => { const own = ids.filter((id) => String(BY_ID[id].chapter) === g); if (!own.length) return ""; const p = percent(own); return `<span>${T(GROUPS[g])}</span><div class="bar"><i style="width:${p}%;background:var(${["--c1", "--c2", "--c3", "--c4", "--gold", "--bad"][i]})"></i></div><b>${p}%</b>`; }).join("")}</div>
+    <div class="row">${again.length ? `<button class="btn primary" id="again" type="button">${T("Practice the {n} below 7", { n: again.length })}</button>` : ""}<button class="btn ${again.length ? "" : "primary"}" id="repeat" type="button">${T("Repeat exam")}</button><button class="btn" id="new" type="button">${T("New exam")}</button></div></div>`;
+  $$("details[data-id]").forEach((d) => { const v = answerOf(d.dataset.id).score; d.className = v === null ? "" : levelOf(v)[2]; $("summary span", d).textContent = v === null ? T("Not scored yet") : `${v}/${FULL}, ${T(levelOf(v)[1])}`; });
   if (again.length) $("#again").onclick = () => begin(shuffle(again), Math.min(180, Math.max(10, again.length * 3)));
   $("#repeat").onclick = repeat;
   $("#new").onclick = start;
 }
 
+if (!LOCAL) $("#local-note").remove();
+showLanguage();
 if (exam?.finished) results();
-else if (exam && Date.now() >= exam.end) finish("Time ran out while the page was closed.");
+else if (exam && Date.now() >= exam.end) finish(T("Time ran out while the page was closed."));
 else start();

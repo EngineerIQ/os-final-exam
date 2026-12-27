@@ -9,7 +9,7 @@ A practice exam for Operating Systems, chapters 1 to 4 (up to 4.8 Paging).
 - Answer by typing, speaking in English, or adding a photo of your drawing
 - A score out of 10 for each answer, and a percentage for each chapter
 - Repeat the whole exam, or practice only the questions below 7
-- Light and dark themes, on phone and PC
+- English and Arabic, light and dark themes, on phone and PC
 
 ## Your answers
 
