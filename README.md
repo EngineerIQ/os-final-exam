@@ -77,7 +77,7 @@ A mixed question appears when all of its chapters are chosen. To practice the sc
 | **You said an idea in your own words** | Tap the idea to count it |
 | **You want the meaning checked** | Press **Check with AI**, paste the text into any AI chat, then enter the score it gives you. It works for answers in Arabic too |
 | **Fill in the blanks** | Each blank is compared with the correct answer |
-| **You disagree** | Change the score yourself |
+| **You disagree** | Press **Mark as correct** for full marks, or choose another score |
 
 If your lecturer says something different, follow your lecturer.
 

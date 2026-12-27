@@ -62,6 +62,7 @@ window.AR = {
   "Picture": "صورة", "Add picture": "إضافة صورة", "Voice": "صوت",
   "Say your answer, and your words are written in the answer box. Chrome uses Google's speech service for this.": "قل إجابتك بصوتك، وستُكتب كلماتك في مربع الإجابة. يستخدم Chrome خدمة الكلام من Google لذلك.",
   "Previous": "السابق", "Next": "التالي", "Mark as answered": "اعتبره مُجاباً", "Marked as answered": "اعتُبر مُجاباً", "Show answer": "أظهر الإجابة",
+  "Mark as correct": "إجابتي صحيحة", "Marked as correct": "حُسبت صحيحة",
 
   "This score counts the main ideas found in your answer. It only looks for English words.": "هذه الدرجة حسب الأفكار الرئيسية الموجودة في إجابتك، وهي تبحث عن الكلمات الإنجليزية فقط.",
   "Smart scoring is off because Claude is not signed in on this PC, so this score only counts the main ideas.": "التقييم الذكي متوقف لأن Claude غير مسجَّل الدخول على هذا الحاسوب، لذلك تعتمد الدرجة على الأفكار الرئيسية بالإنجليزية فقط.",

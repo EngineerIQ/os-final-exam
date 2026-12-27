@@ -313,7 +313,7 @@ function question() {
       </div>
     </div>
     <div id="result"></div>
-    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>${T("Previous")}</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">${T("Next")}</button><button class="btn" id="finish" type="button">${T("Finish exam")}</button><button class="btn" id="repeat" type="button">${T("Repeat exam")}</button>${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? T("Marked as answered") : T("Mark as answered")}</button><button class="btn primary" id="show" type="button">${T("Show answer")}</button>` : ""}</div>
+    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>${T("Previous")}</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">${T("Next")}</button><button class="btn" id="finish" type="button">${T("Finish exam")}</button><button class="btn" id="repeat" type="button">${T("Repeat exam")}</button>${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? T("Marked as answered") : T("Mark as answered")}</button><button class="btn primary" id="show" type="button">${T("Show answer")}</button>` : `<button class="btn push" id="correct" type="button"></button>`}</div>
   </section>`);
   const text = $("#text"); text.value = a.text;
   text.oninput = () => { a.text = text.value; save(); refresh(); };
@@ -329,7 +329,7 @@ function question() {
     voiceUi();
     $("#done").onclick = () => { a.done = !a.done; save(); if (a.done) return next(); question(); };
     $("#show").onclick = async () => { $("#show").disabled = true; await stopVoice(); if (exam.finished) return; a.shown = true; save(); question(); $(".result").scrollIntoView({ block: "start" }); };
-  } else { drawResult($("#result"), id); markInputs($("#work"), x, a); if (a.score === null) score(id); }
+  } else { drawResult($("#result"), id); markInputs($("#work"), x, a); if (a.score === null) score(id); $("#correct").onclick = () => toggleCorrect(id); correctUi(a); }
   $("#prev").onclick = () => go(exam.pos - 1);
   $("#next").onclick = next;
   $("#finish").onclick = askFinish;
@@ -406,10 +406,23 @@ async function work(id) {
   if (own !== exam || a.by === "me") return;
   Object.assign(a, got); save(); update(id);
 }
+/** The student says the answer was right: full marks. Pressing again brings the earlier score back. */
+const isCorrect = (a) => a.by === "me" && a.score === FULL;
+function toggleCorrect(id) {
+  const a = answerOf(id);
+  if (isCorrect(a)) { Object.assign(a, a.earlier || { score: null, by: "" }); delete a.earlier; }
+  else { a.earlier = { score: a.score, by: a.by }; a.score = FULL; a.by = "me"; }
+  save(); update(id);
+  if (a.score === null && a.by !== "self") score(id);
+}
+function correctUi(a) {
+  const b = $("#correct"); if (!b) return;
+  b.textContent = T(isCorrect(a) ? "Marked as correct" : "Mark as correct"); b.setAttribute("aria-pressed", String(isCorrect(a))); b.classList.toggle("right", isCorrect(a));
+}
 /** Redraw this question's score wherever it is on the screen. */
 function update(id) {
   if (exam.finished) { const d = $(`details[data-id="${id}"]`); if (d && $(".result", d)) drawResult($("[data-result]", d), id); if ($("#score")) summary(); }
-  else { if (exam.order[exam.pos] === id && $(".result")) drawResult($("#result"), id); showTotal(); }
+  else { if (exam.order[exam.pos] === id && $(".result")) { drawResult($("#result"), id); correctUi(answerOf(id)); } showTotal(); }
 }
 /** Page markup as readable text, one line for each row or point. */
 function plain(html) {
@@ -465,7 +478,7 @@ function drawResult(el, id) {
     a.score = estimate(x, a); save(); update(id); $(`[data-idea="${i}"]`, el).focus({ preventScroll: true });
   }));
   if ($("[data-ai]", el)) $("[data-ai]", el).onclick = () => copyForAi(id);
-  if ($("select", el)) $("select", el).onchange = (e) => { a.score = Number(e.target.value); a.by = "me"; save(); update(id); $("select", el).focus({ preventScroll: true }); };
+  if ($("select", el)) $("select", el).onchange = (e) => { a.score = Number(e.target.value); a.by = "me"; delete a.earlier; save(); update(id); $("select", el).focus({ preventScroll: true }); };
 }
 const points = (ids) => ids.reduce((t, id) => t + (exam.answers[id]?.score || 0), 0);
 function showTotal() { const ids = exam.order.filter((id) => exam.answers[id]?.shown && exam.answers[id].score !== null); $(".total b").textContent = ids.length ? `${points(ids)}/${ids.length * FULL}` : "–"; }
