@@ -109,7 +109,6 @@ If your lecturer says something different, follow your lecturer.
 > Requirements: **Python 3.9+**. Nothing else to install.
 
 ```bash
-# Run the website (http://localhost:8090)
 python server.py
 ```
 
