@@ -16,6 +16,8 @@ Answers, photos and recordings stay in your own browser. If you use the voice bu
 
 The website looks for the main ideas in your answer. If you said an idea in your own words, tap it to count it. You can also change the score yourself.
 
+To check the meaning, press **Check with AI**. It copies the question, the correct answer and your answer, so you can paste them into any AI chat and enter the score it gives you.
+
 ## Run it on your PC
 
 You need Python. Double-click `Start Exam.bat`, or run `python server.py` and open http://localhost:8090.

@@ -54,12 +54,13 @@ const long = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min
 const isDone = (id) => { const a = exam.answers[id]; return !!a && (a.shown || a.done || hasAnswer(a)); };
 const hasAnswer = (a) => !!(a.text.trim() || a.media > 0 || a.blanks.some(Boolean));
 let toastTimer;
-function toast(msg) { $("#toast").textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("#toast").textContent = ""), 5000); }
+function toast(msg) { $("#toast").textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("#toast").textContent = ""), 7000); }
 function ask(text, yes) {
   const d = $("#ask"); $("p", d).textContent = text; $("[value=yes]", d).textContent = yes; d.returnValue = ""; d.showModal();
   return new Promise((ok) => (d.onclose = () => ok(d.returnValue === "yes")));
 }
 $$("#ask button").forEach((b) => (b.onclick = () => $("#ask").close(b.value)));
+$("#copy button").onclick = () => $("#copy").close();
 $("#zoom button").onclick = () => $("#zoom").close();
 
 const themeBtn = $("#theme");
@@ -347,14 +348,49 @@ function update(id) {
   if (exam.finished) { const d = $(`details[data-id="${id}"]`); if (d && $(".result", d)) drawResult($("[data-result]", d), id); if ($("#score")) summary(); }
   else { if (exam.order[exam.pos] === id && $(".result")) drawResult($("#result"), id); showTotal(); }
 }
+/** Page markup as readable text, one line for each row or point. */
+function plain(html) {
+  const t = document.createElement("template"); t.innerHTML = html;
+  $$(".blank", t.content).forEach((el) => el.replaceWith("____"));
+  $$("td,th", t.content).forEach((el) => el.after(" | "));
+  $$("p,li,tr,div,br", t.content).forEach((el) => el.after("\n"));
+  return t.content.textContent.replace(/[^\S\n]+/g, " ").replace(/ ?\n\s*/g, "\n").trim();
+}
+/** A message the student can paste into any AI chat to get the meaning scored. */
+function aiMessage(x, a, photos) {
+  const blanks = x.blanks ? checkBlanks(x, a.blanks).map((_, i) => `Blank ${i + 1}: ${a.blanks[i] || "(empty)"}`) : [];
+  const drawing = !x.draw ? "" : photos ? " The question asks for a drawing. I will attach a photo of mine, so score it too." : " The question asks for a drawing, but I have no photo, so score only my text and remind me to practice the drawing.";
+  return `Score my answer to this operating systems exam question from 0 to ${FULL}.
+
+I answered from my own understanding, so score the meaning, not the book's words. Don't take marks off for grammar, spelling or simple words. The correct answer has more detail than I need, so look for the main ideas. If the question says to choose some parts, score only that many. Take marks off for main ideas that are missing or wrong.${drawing}
+
+Reply in simple English with: the score out of ${FULL}, what I got right, and what I should add or fix.
+
+QUESTION
+${plain(x.q)}${x.blanks ? "\n" + plain(x.blanks) : ""}
+
+CORRECT ANSWER
+${plain(x.a)}
+
+MY ANSWER
+${[a.text.trim(), ...blanks].filter(Boolean).join("\n")}`;
+}
+async function copyForAi(id) {
+  let photos = 0;
+  try { photos = (await mediaOf(id)).filter((m) => m.type === "image").length; } catch { /* the text is enough */ }
+  const text = aiMessage(BY_ID[id], answerOf(id), photos);
+  try { await navigator.clipboard.writeText(text); toast(`Copied. Paste it into ChatGPT, Gemini or Claude${photos ? " and attach your photo" : ""}, then choose the score here.`); }
+  catch { const d = $("#copy"); $("textarea", d).value = text; d.showModal(); $("textarea", d).select(); }
+}
 function scoreCard(x, a) {
   if (a.score === null && a.by !== "self") return `<div class="grade wait" role="status"><b class="pts">…</b><div><h3>Scoring your answer</h3><p>You can read the correct answer now, or go to the next question.</p></div></div>`;
   const change = `<label class="change">Change my score <select>${a.score === null ? "<option selected disabled>Choose</option>" : ""}${Array.from({ length: FULL + 1 }, (_, i) => `<option ${i === a.score ? "selected" : ""}>${i}</option>`).join("")}</select></label>`;
   if (a.score === null) return `<div class="grade half"><b class="pts">?</b><div><h3>Score yourself</h3><p>There is no written answer to check. Compare what you had in mind, or what you recorded, with the correct answer, then choose a score.</p>${change}</div></div>`;
+  const ai = a.by !== "claude" && hasAnswer({ ...a, media: 0 });
   const [, name, tone] = levelOf(a.score);
   const text = a.by === "none" ? "<p>You did not answer this question.</p>" : a.by === "me" ? "<p>You chose this score.</p>" : a.by === "ideas" ? `<p>${WHY[a.why] || WHY.failed}</p>` : `<p data-t="good"></p><p data-t="missing"></p>`;
   const list = a.by === "ideas" && x.keys.length ? `<p><b>Did you say one of these in your own words? Tap it to count it.</b></p><div class="ideas">${ideas(x, a).map(([k, ok], i) => `<button type="button" data-idea="${i}" aria-pressed="${ok}">${k}</button>`).join("")}</div>` : "";
-  return `<div class="grade ${tone}"><b class="pts">${a.score}<small>/${FULL}</small></b><div><h3>${name}</h3>${text}${list}${change}</div></div>`;
+  return `<div class="grade ${tone}"><b class="pts">${a.score}<small>/${FULL}</small></b><div><h3>${name}</h3>${text}${list}<div class="row">${ai ? `<button class="btn" type="button" data-ai>Check with AI</button>` : ""}${change}</div>${ai ? `<p class="small">Copies the question, the correct answer and your answer. Paste it into any AI chat, then choose the score it gives you.</p>` : ""}</div></div>`;
 }
 function drawResult(el, id) {
   const x = BY_ID[id], a = answerOf(id);
@@ -365,6 +401,7 @@ function drawResult(el, id) {
     if (said.includes(i)) said.splice(said.indexOf(i), 1); else if (b.getAttribute("aria-pressed") === "false") said.push(i); else return;
     a.score = estimate(x, a); save(); update(id); $(`[data-idea="${i}"]`, el).focus({ preventScroll: true });
   }));
+  if ($("[data-ai]", el)) $("[data-ai]", el).onclick = () => copyForAi(id);
   if ($("select", el)) $("select", el).onchange = (e) => { a.score = Number(e.target.value); a.by = "me"; save(); update(id); $("select", el).focus({ preventScroll: true }); };
 }
 const points = (ids) => ids.reduce((t, id) => t + (exam.answers[id]?.score || 0), 0);
