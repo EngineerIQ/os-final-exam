@@ -41,8 +41,10 @@ A free website for students: get random questions, answer in your own words, and
 | **Voice** | Say the answer in English or Arabic, and your words are written in the answer box |
 | **Picture** | Add a photo of your drawing and compare it with the correct one |
 | **Score** | Out of 10 for each answer, and a percentage for each chapter |
+| **Mark as correct** | Gives full marks when your answer was right in your own words |
 | **Check with AI** | Copies the question and both answers, ready to paste into any AI chat |
 | **Repeat** | Do the whole exam again, or only the questions below 7 |
+| **Saved progress** | A reload keeps you on the same question, with your answers and the time left. **Home** leaves the exam, and **Continue** returns to it |
 
 ---
 
@@ -64,7 +66,7 @@ A mixed question appears when all of its chapters are chosen. To practice the sc
 
 1. Choose the chapters, the number of questions and the time, then press **Start exam**.
 2. Answer in your own words. Type, speak, or add a photo of your drawing.
-3. Press **Show answer** to see the correct answer and your score. If you only thought about the answer, press **Mark as answered**.
+3. Press **Show answer** to see the correct answer and your score. If yours was right, press **Mark as correct**. If you only thought about the answer, press **Mark as answered**.
 4. Press **Finish exam** to see your result for each chapter and review every answer.
 
 ---
@@ -94,6 +96,7 @@ If your lecturer says something different, follow your lecturer.
 ├── data.js             # questions and answers in both languages
 ├── figures/            # course drawings
 ├── logo.svg
+├── CLAUDE.md           # notes for working on the code with Claude Code
 ├── server.py           # small local server with optional AI scoring
 └── Start Exam.bat      # starts the server on Windows
 ```
