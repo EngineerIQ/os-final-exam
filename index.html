@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Practice exam for Operating Systems, chapters 1 to 4: 52 theory questions in random order, with a deadline, voice and picture answers, and a score out of 10.">
+<title>OS Final: test yourself</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233a35e0'/><path d='M6 12h8v8H6z' fill='%2300c48c'/><path d='M14 12h6v8h-6z' fill='%23ffb020'/><path d='M20 12h6v8h-6z' fill='%23ff3d5a'/></svg>">
+<script>document.documentElement.dataset.theme = localStorage.getItem("os-theme") || "light";</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <strong class="brand">OS Final</strong>
+  <div id="deadline" class="deadline" hidden></div>
+  <button id="theme" class="btn ghost" type="button"></button>
+</header>
+<main id="app" tabindex="-1"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="ask"><p></p><div class="row"><button class="btn" value="no" type="button">Go back</button><button class="btn primary" value="yes" type="button"></button></div></dialog>
+<dialog id="zoom" aria-label="Your picture"><img alt="Your picture, full size"><button class="btn" type="button">Close</button></dialog>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
