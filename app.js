@@ -117,6 +117,13 @@ function begin(order, minutes) {
   exam = { id: String(now), order, pos: 0, start: now, end: now + minutes * 6e4, warned: 0, answers: {}, finished: false };
   save(); resume();
 }
+/** The same questions again, also the ones answered right, in a new order and with the full time. */
+async function repeat() {
+  const n = exam.order.length;
+  if (!(await ask(`Repeat the exam with ${n === 1 ? "the same question" : `all ${n} questions`}? Your answers and scores from this one will be deleted.`, "Repeat exam"))) return;
+  await stopVoice();
+  begin(shuffle(exam.order), Math.round((exam.end - exam.start) / 6e4));
+}
 function resume() { drawDeadline(); question(); }
 
 /* ---------- deadline line ---------- */
@@ -248,7 +255,7 @@ function question() {
       </div>
     </div>
     <div id="result"></div>
-    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>Previous</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">Next</button><button class="btn" id="finish" type="button">Finish exam</button>${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? "Marked as answered" : "Mark as answered"}</button><button class="btn primary" id="show" type="button">Show answer</button>` : ""}</div>
+    <div class="row nav"><button class="btn" id="prev" type="button" ${exam.pos ? "" : "disabled"}>Previous</button><button class="btn ${edit ? "" : "primary"}" id="next" type="button">Next</button><button class="btn" id="finish" type="button">Finish exam</button><button class="btn" id="repeat" type="button">Repeat exam</button>${edit ? `<button class="btn push" id="done" type="button" aria-pressed="${a.done}">${a.done ? "Marked as answered" : "Mark as answered"}</button><button class="btn primary" id="show" type="button">Show answer</button>` : ""}</div>
   </section>`);
   const text = $("#text"); text.value = a.text;
   text.oninput = () => { a.text = text.value; save(); refresh(); };
@@ -271,6 +278,7 @@ function question() {
   $("#prev").onclick = () => go(exam.pos - 1);
   $("#next").onclick = next;
   $("#finish").onclick = askFinish;
+  $("#repeat").onclick = repeat;
   showMedia(id, $("#work"), edit); refresh();
 }
 document.addEventListener("paste", (e) => {
@@ -449,9 +457,10 @@ function summary() {
   $("#score").innerHTML = `<div class="pct">${pct}%</div><div><h1 style="font-size:2rem">${points(ids)} out of ${ids.length * FULL} points</h1>
     <p class="soft">Time used: ${long(mins)}.${wait ? ` ${wait} answer${wait === 1 ? " is" : "s are"} not scored yet.` : ""}</p>
     <div class="bars">${Object.keys(GROUPS).map((g, i) => { const own = ids.filter((id) => String(BY_ID[id].chapter) === g); if (!own.length) return ""; const p = percent(own); return `<span>${GROUPS[g]}</span><div class="bar"><i style="width:${p}%;background:var(${["--c1", "--c2", "--c3", "--c4", "--gold", "--bad"][i]})"></i></div><b>${p}%</b>`; }).join("")}</div>
-    <div class="row">${again.length ? `<button class="btn primary" id="again" type="button">Practice the ${again.length} below 7</button>` : ""}<button class="btn" id="new" type="button">New exam</button></div></div>`;
+    <div class="row">${again.length ? `<button class="btn primary" id="again" type="button">Practice the ${again.length} below 7</button>` : ""}<button class="btn ${again.length ? "" : "primary"}" id="repeat" type="button">Repeat exam</button><button class="btn" id="new" type="button">New exam</button></div></div>`;
   $$("details").forEach((d) => { const v = answerOf(d.dataset.id).score; d.className = v === null ? "" : levelOf(v)[2]; $("summary span", d).textContent = v === null ? "Not scored yet" : `${v}/${FULL}, ${levelOf(v)[1]}`; });
   if (again.length) $("#again").onclick = () => begin(shuffle(again), Math.min(180, Math.max(10, again.length * 3)));
+  $("#repeat").onclick = repeat;
   $("#new").onclick = start;
 }
 
