@@ -43,6 +43,7 @@ Restart `server.py` after `data.js` changes, because it reads the questions once
 
 ## Rules of this project
 
+- Before every push that changes `app.js`, `ar.js`, `data.js` or `style.css`, raise the number in all four `?v=` addresses in `index.html`. Browsers keep these files for 10 minutes, and an old script with a new page breaks the site.
 - Never edit `data.js` or `figures/` by hand; the next build overwrites them.
 - `item.chapter` is a list. A question that mixes chapters appears only when all of them are chosen.
 - Do not show question numbers or ids anywhere, including the address. Students must not remember an answer by its place. The only label on an answer is its chapter.
